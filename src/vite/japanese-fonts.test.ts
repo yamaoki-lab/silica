@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { build } from 'vite';
 import { describe, expect, test } from 'vitest';
-import { rewriteCss, rewriteFonts } from './japanese-fonts.ts';
+import { rewriteCss, rewriteFonts, silicaJapaneseFonts } from './japanese-fonts.ts';
 
 // インストールされている Spectrum 2 の dist/private フォルダ. アップデートによって書き換えが機能しなくなった場合, これらのテストで検知できる.
 const s2Private = join(dirname(createRequire(import.meta.url).resolve('@react-spectrum/s2/package.json')), 'dist/private');
@@ -56,4 +57,24 @@ describe('rewriteFonts', () => {
   test('書き換え対象のコードが見つからない場合は失敗する', () => {
     expect(() => rewriteFonts('let x = 1;', fonts)).toThrow();
   });
+});
+
+test('Vite で Spectrum 2 の Fonts モジュールをビルドし, 日本語の場合のみスクリプトとプリロードを停止する', async () => {
+  const result = await build({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [silicaJapaneseFonts()],
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: s2File('Fonts.mjs'), formats: ['es'] },
+      rolldownOptions: { external: /^(react|react-dom|react-aria)(\/|$)/ },
+    },
+  });
+  const outputs = Array.isArray(result) ? result : [result];
+  const chunks = outputs.flatMap((output) => 'output' in output ? output.output : []);
+  const entry = chunks.find((chunk) => chunk.type === 'chunk' && chunk.isEntry);
+  if (entry?.type !== 'chunk') throw new Error('Vite が Spectrum 2 の Fonts エントリを出力しなかった');
+  expect(entry.code).toMatch(/locale\.language !== ["']ja["'] && typekitId \?/);
+  expect(entry.code).toMatch(/locale\.language !== ["']ja["'] && preloadUrls &&/);
 });
