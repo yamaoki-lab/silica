@@ -4,7 +4,7 @@
 import { resolve } from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
-import type { BrowserContext } from 'playwright';
+import type { BrowserContext, Frame, Request } from 'playwright';
 import type { BrowserCommand } from 'vitest/node';
 import silica from './src/vite/index.ts';
 
@@ -122,6 +122,29 @@ const platformFonts: BrowserCommand<[selector: string]> = async (context, select
 // テストがアクセスできるホスト. テストサーバは localhost 上にある.
 const localHosts = ['localhost', '127.0.0.1', '[::1]'];
 const allowedHosts = new WeakMap<BrowserContext, Set<string>>();
+const blockedRequests = new WeakMap<Frame, BlockedRequest[]>();
+
+export type BlockedRequest = { url: string; resourceType: string };
+
+function recordBlockedRequest(request: Request) {
+  // Playwright は Service Worker のリクエストや初期のナビゲーションリクエストにフレームを割り当てないことがある.
+  if (request.serviceWorker() || request.isNavigationRequest()) return;
+  const frame = request.frame();
+  let requests = blockedRequests.get(frame);
+  if (requests === undefined) {
+    requests = [];
+    blockedRequests.set(frame, requests);
+  }
+  requests.push({ url: request.url(), resourceType: request.resourceType() });
+}
+
+// 呼び出し元のテストページに対して `limitNetwork` がブロックしたリクエストを返し, それらをクリアする.
+const takeBlockedRequests: BrowserCommand = async (context): Promise<BlockedRequest[]> => {
+  const frame = await context.frame();
+  const requests = blockedRequests.get(frame) ?? [];
+  blockedRequests.delete(frame);
+  return requests;
+};
 
 // 結果がネットワークに左右されないよう, localhost 以外のホストへのリクエストを拒否する (たとえば S2 は Typekit から日本語フォントを読み込む).
 // 別のホストが必要なテストではそのホストを渡す. 通過させたリクエストは, Vitest のモックなど他のハンドラへ進む.
@@ -131,9 +154,12 @@ const limitNetwork: BrowserCommand<[hosts?: string[]]> = async ({ context }, hos
     allowed = new Set(localHosts);
     allowedHosts.set(context, allowed);
     const current = allowed;
-    await context.route('**/*', (route) =>
-      current.has(new URL(route.request().url()).hostname) ? route.fallback() : route.abort('blockedbyclient'),
-    );
+    await context.route('**/*', (route) => {
+      const request = route.request();
+      if (current.has(new URL(request.url()).hostname)) return route.fallback();
+      recordBlockedRequest(request);
+      return route.abort('blockedbyclient');
+    });
   }
   for (const host of hosts) allowed.add(host);
 };
@@ -167,7 +193,7 @@ export default defineConfig({
             enabled: true,
             // 漢字が日本の字体で描画されるよう, テストページに lang="ja" を指定する.
             testerHtmlPath: './src/testdata/tester.html',
-            commands: { mouse, pointer, platformFonts, limitNetwork },
+            commands: { mouse, pointer, platformFonts, limitNetwork, takeBlockedRequests },
             // CSS px 単位でのページのサイズ. ウインドウがデフォルトのサイズで開いて動き回る余裕がある一般的な大きさ.
             viewport: { width: 1280, height: 720 },
             // ウインドウを表示するかどうかはデフォルトに任せる (CI でのみヘッドレスになる).
