@@ -9,7 +9,7 @@ import { Desktop } from './Desktop.tsx';
 import { claimPage, followSession, launch, toApplications, toLaunchEntries } from './launch.ts';
 
 // デスクトップが出たら解決する. 自動起動したアプリケーションは待たない.
-// 拒否するのは silica 自身が立ち上がれない時 (wasm を読めない, 2回目の mount, アプリケーションの id の形の誤りや重複) だけ.
+// silica 自体を起動できない場合 (wasm を読み込めない場合, 2 回目の `mount`, 不正または重複したアプリケーション ID, あるいは初回のレンダリング中のエラー) にのみ拒否する.
 export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<void> {
   claimPage();
   const view = el.ownerDocument.defaultView;
@@ -25,8 +25,15 @@ export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<vo
   const titles = new Map<WindowId, string>();
   followSession(session, store, titles);
 
-  await new Promise<void>((resolve) => {
-    createRoot(el).render(<Desktop store={store} titleOf={(id) => titles.get(id) ?? ''} onReady={resolve} />);
+  await new Promise<void>((resolve, reject) => {
+    let ready = false;
+    const onReady = () => {
+      ready = true;
+      resolve();
+    };
+    // 初回のレンダリングでエラーが投げられた場合, `onReady` は決して呼ばれない. それ以降のエラーは, React のデフォルトの動作どおりページに報告される.
+    const onUncaughtError = (error: unknown) => (ready ? view.reportError(error) : reject(error));
+    createRoot(el, { onUncaughtError }).render(<Desktop store={store} titleOf={(id) => titles.get(id) ?? ''} onReady={onReady} />);
   });
   // デスクトップが描けたので, 起動画面を消す. スプラッシュスクリーンを入れるまでは, この画面をここまで出しておく.
   el.ownerDocument.getElementById(bootElementId)?.remove();
