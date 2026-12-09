@@ -4,7 +4,7 @@ import { WindowStore } from '../agate/store.ts';
 import { bootElementId } from '../boot/ids.ts';
 import { loadSession } from '../session/index.ts';
 import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
-import type { MountOptions, WindowId } from './app.ts';
+import type { MountOptions, WindowContent, WindowId } from './app.ts';
 import { Desktop } from './Desktop.tsx';
 import { claimPage, followSession, launch, toApplications, toLaunchEntries } from './launch.ts';
 
@@ -23,7 +23,8 @@ export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<vo
     if (entry !== undefined) store.setContainer({ width: entry.contentRect.width, height: entry.contentRect.height });
   }).observe(el);
   const titles = new Map<WindowId, string>();
-  followSession(session, store, titles);
+  const contents = new Map<WindowId, WindowContent>();
+  followSession(session, store, titles, contents);
 
   await new Promise<void>((resolve, reject) => {
     let ready = false;
@@ -33,11 +34,20 @@ export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<vo
     };
     // 初回のレンダリングでエラーが投げられた場合, `onReady` は決して呼ばれない. それ以降のエラーは, React のデフォルトの動作どおりページに報告される.
     const onUncaughtError = (error: unknown) => (ready ? view.reportError(error) : reject(error));
-    createRoot(el, { onUncaughtError }).render(<Desktop store={store} titleOf={(id) => titles.get(id) ?? ''} onReady={onReady} />);
+    // ウインドウの中身で発生した例外は各ウインドウの Error Boundary によって捕捉される. これらもページに報告される.
+    const onCaughtError = (error: unknown) => view.reportError(error);
+    createRoot(el, { onUncaughtError, onCaughtError }).render(
+      <Desktop
+        store={store}
+        titleOf={(id) => titles.get(id) ?? ''}
+        contentOf={(id) => contents.get(id)}
+        onReady={onReady}
+      />,
+    );
   });
   // デスクトップが描けたので, 起動画面を消す. スプラッシュスクリーンを入れるまでは, この画面をここまで出しておく.
   el.ownerDocument.getElementById(bootElementId)?.remove();
   for (const { app, autostart } of entries) {
-    if (autostart) void launch(session, app);
+    if (autostart) void launch(session, app, contents);
   }
 }

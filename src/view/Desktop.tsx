@@ -1,18 +1,22 @@
 // デスクトップと, その上のウインドウを描く. React はストアの一覧だけを読み, 位置は要素の transform に直接適用する.
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
 import type { WindowEntry, WindowStore } from '../agate/store.ts';
 import { DesktopSurface, WindowFrame } from '../passion/window.tsx';
+import type { WindowContent } from './app.ts';
 import { attachWindowDrag } from './windowDrag.ts';
 
 export interface DesktopProps<Id> {
   store: WindowStore<Id>;
   // ウインドウのタイトル. セッションのイベントで view が持つ.
   titleOf: (id: Id) => string;
+  // ウインドウの中身. ない場合は空.
+  contentOf?: (id: Id) => WindowContent | undefined;
   // 初めて描いた時に呼ぶ. mount はこれでデスクトップが出たことを知る.
   onReady?: () => void;
 }
 
-export function Desktop<Id>({ store, titleOf, onReady }: DesktopProps<Id>) {
+export function Desktop<Id>({ store, titleOf, contentOf, onReady }: DesktopProps<Id>) {
   const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
   const getSnapshot = useCallback(() => store.entries(), [store]);
   const entries = useSyncExternalStore(subscribe, getSnapshot);
@@ -21,13 +25,26 @@ export function Desktop<Id>({ store, titleOf, onReady }: DesktopProps<Id>) {
   return (
     <DesktopSurface>
       {entries.map((entry) => (
-        <DesktopWindow key={String(entry.id)} store={store} entry={entry} title={titleOf(entry.id)} />
+        <DesktopWindow
+          key={String(entry.id)}
+          store={store}
+          entry={entry}
+          title={titleOf(entry.id)}
+          content={contentOf?.(entry.id)}
+        />
       ))}
     </DesktopSurface>
   );
 }
 
-function DesktopWindow<Id>({ store, entry, title }: { store: WindowStore<Id>; entry: WindowEntry<Id>; title: string }) {
+interface DesktopWindowProps<Id> {
+  store: WindowStore<Id>;
+  entry: WindowEntry<Id>;
+  title: string;
+  content: WindowContent | undefined;
+}
+
+function DesktopWindow<Id>({ store, entry, title, content }: DesktopWindowProps<Id>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const titleBarRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -71,6 +88,27 @@ function DesktopWindow<Id>({ store, entry, title }: { store: WindowStore<Id>; en
     return () => observer.disconnect();
   }, [store, entry.id]);
 
+  // 中身が描画関数の場合, 中身の領域を引数にして呼び出す. 例外を投げた場合は, このウインドウだけの問題としてページに報告し, ウインドウをそのまま残す.
+  // ウインドウが閉じるときに後始末が呼び出される. 例外を投げた場合は, 報告して閉じる処理を続行する.
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (el === null || typeof content !== 'function') return;
+    const report = (error: unknown) => el.ownerDocument.defaultView?.reportError(error);
+    let cleanup: (() => void) | void;
+    try {
+      cleanup = content(el);
+    } catch (error) {
+      report(error);
+    }
+    return () => {
+      try {
+        cleanup?.();
+      } catch (error) {
+        report(error);
+      }
+    };
+  }, [content]);
+
   useEffect(() => {
     const titleBar = titleBarRef.current;
     if (titleBar === null) return;
@@ -87,6 +125,21 @@ function DesktopWindow<Id>({ store, entry, title }: { store: WindowStore<Id>; en
       rootRef={rootRef}
       titleBarRef={titleBarRef}
       contentRef={contentRef}
-    />
+    >
+      {content !== undefined && typeof content !== 'function' && <ContentBoundary>{content}</ContentBoundary>}
+    </WindowFrame>
   );
+}
+
+// このウインドウ内で React の中身を描画する際の例外を止める. エラー表示が作られるまでは何も描画せず, エラーは `mount` の `onCaughtError` によって報告される.
+class ContentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
