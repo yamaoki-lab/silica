@@ -1,10 +1,10 @@
 import type { AppStart } from 'silica'
 import { TITLE_CASES, selectedTitleCase } from './cases.ts'
 
-// 起動するとウインドウを1枚開く. 中身を描く仕組みはまだ無いので, タイトルだけ.
+// 起動時にウインドウを 1 つ開く. タイトルの見え方を確認するためのものなので, 中身は描画しない.
 // タイトルは ?title=<ケース名> で指定する (cases.ts を参照).
 const start: AppStart = ({ openWindow }) => {
-  openWindow({ title: TITLE_CASES[selectedTitleCase()] })
+  openWindow({ title: TITLE_CASES[selectedTitleCase()], content: () => {} })
 }
 
 export default start

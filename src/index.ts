@@ -8,6 +8,9 @@ export type {
   InstanceId,
   MountOptions,
   OpenRequest,
+  WindowContent,
+  WindowContentRenderer,
   WindowId,
+  WindowOptions,
 } from './view/app.ts';
 export { mount } from './view/mount.tsx';

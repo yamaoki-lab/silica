@@ -1,4 +1,5 @@
 // アプリケーションとの契約の型. エントリ (src/index.ts) から出す.
+import type { ReactElement } from 'react';
 
 declare const windowIdBrand: unique symbol;
 declare const instanceIdBrand: unique symbol;
@@ -24,11 +25,23 @@ export interface AppDeclaration {
 // 開く要求. 書類や処理の指定を入れる所で, 中身は後で決める (#7).
 export type OpenRequest = Readonly<Record<never, never>>;
 
+// ウインドウの中身を描画する関数. silica は中身の領域が作成されたときにこの関数を呼び出し, ウインドウが閉じるときに返された関数 (後始末) を呼び出す.
+// 中身の描画方法には依存しない. Custom Element や iframe を `el` に追加するだけである.
+export type WindowContentRenderer = (el: HTMLElement) => (() => void) | void;
+
+// ウインドウの中身: 描画関数または React 要素. React 要素は silica の React ルート内で描画されるため, S2 `Provider` やその他のコンテキストが中身に届く.
+export type WindowContent = WindowContentRenderer | ReactElement;
+
+export interface WindowOptions {
+  readonly title: string;
+  readonly content: WindowContent;
+}
+
 export interface AppContext {
   readonly request: OpenRequest;
   readonly instanceId: InstanceId;
   // ウインドウを開き, その id を返す. 開けなければ例外を投げる.
-  openWindow(options: { readonly title: string }): WindowId;
+  openWindow(options: WindowOptions): WindowId;
 }
 
 // 起動関数. 戻り値は任意で, 返すもの (開く要求を受ける関数, 後始末等) は使う所ができた時に型に追加する.
