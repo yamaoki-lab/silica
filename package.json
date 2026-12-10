@@ -13,11 +13,12 @@
   "packageManager": "pnpm@12.6.0",
   "files": [
     "src",
-    "!src/**/*.test.ts",
+    "!src/**/*.test.*",
     "!src/**/testdata",
     "!src/session/gen-json",
     "!src/vite",
-    "dist"
+    "dist",
+    "!dist/**/testdata"
   ],
   "exports": {
     ".": {
