@@ -38,19 +38,21 @@ test('mount は1つのページで1回だけ', () => {
 });
 
 describe('launch', () => {
-  test('起動関数が開いたウインドウを, タイトルと一緒にストアに追加する', async () => {
+  test('起動関数が開いたウインドウのタイトルと中身を保持する', async () => {
     let opened: WindowId | undefined;
+    const content = () => {};
     const hello = declare('yamaoki.example.hello', ({ openWindow }) => {
-      opened = openWindow({ title: 'こんにちは', content: () => {} });
+      opened = openWindow({ title: 'こんにちは', content });
     });
     const { session, store, titles, contents } = await desktop([hello]);
     await launch(session, hello, contents);
     expect(opened).toBeDefined();
     expect(store.entries().map((entry) => entry.id)).toEqual([opened]);
     expect(titles.get(opened!)).toBe('こんにちは');
+    expect(contents.get(opened!)).toBe(content);
   });
 
-  test('閉じたウインドウはストアから消す', async () => {
+  test('閉じたウインドウはストアから消し, タイトルと中身を捨てる', async () => {
     let opened: WindowId | undefined;
     const hello = declare('yamaoki.example.hello', ({ openWindow }) => {
       opened = openWindow({ title: 'こんにちは', content: () => {} });
@@ -60,6 +62,7 @@ describe('launch', () => {
     session.send({ body: { $case: 'closeWindow', value: { windowId: opened! } } });
     expect(store.entries()).toEqual([]);
     expect(titles.size).toBe(0);
+    expect(contents.size).toBe(0);
   });
 
   test('起動の失敗は例外にせず, 報告に渡す', async () => {
