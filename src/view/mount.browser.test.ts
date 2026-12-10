@@ -1,15 +1,24 @@
-import { useEffect, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { DesktopProps } from './Desktop.tsx';
 import { mount } from './mount.tsx';
 
-// 各テストはデスクトップがレンダリングする内容を差し替える.
-const desktop = vi.hoisted(() => ({ render: (_props: DesktopProps<unknown>): null => null }));
-vi.mock('./Desktop.tsx', () => ({ Desktop: (props: DesktopProps<unknown>) => desktop.render(props) }));
+// デスクトップ自体のエラーを試すときだけ, レンダリングを差し替える.
+const desktop = vi.hoisted((): { render?: (props: Pick<DesktopProps<unknown>, 'onReady'>) => null } => ({}));
+vi.mock(import('./Desktop.tsx'), async (importOriginal) => {
+  const { Desktop } = await importOriginal();
+  return {
+    Desktop: <Id>(props: DesktopProps<Id>) => {
+      if (desktop.render === undefined) return createElement(Desktop<Id>, props);
+      return createElement(desktop.render, { onReady: props.onReady });
+    },
+  };
+});
 // ここにあるすべてのテストが `mount` を呼び出すため, 1 ページにつき `mount` は 1 回までという制限を解除する.
 vi.mock(import('./launch.ts'), async (importOriginal) => ({ ...(await importOriginal()), claimPage: () => {} }));
 
 afterEach(() => {
+  delete desktop.render;
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
@@ -37,4 +46,31 @@ test('デスクトップの準備完了後のエラーはページに報告さ�
   expect(reportError).not.toHaveBeenCalled();
   fail();
   await expect.poll(() => reportError.mock.calls).toEqual([[error]]);
+});
+
+test('ウインドウの React の中身で捕捉されたエラーはページに報告される', async () => {
+  const reportError = vi.spyOn(window, 'reportError').mockImplementation(() => {});
+  function BrokenContent(): never {
+    throw error;
+  }
+  const el = document.body.appendChild(document.createElement('div'));
+  await mount(el, {
+    apps: [
+      {
+        autostart: true,
+        app: {
+          id: 'yamaoki.test.broken',
+          name: 'broken',
+          load: async () => ({
+            default: ({ openWindow }) => {
+              openWindow({ title: 'broken', content: createElement(BrokenContent) });
+              openWindow({ title: 'healthy', content: createElement('p', null, 'healthy content') });
+            },
+          }),
+        },
+      },
+    ],
+  });
+  await expect.poll(() => reportError.mock.calls).toEqual([[error]]);
+  await expect.poll(() => el.querySelector('p')?.textContent).toBe('healthy content');
 });
