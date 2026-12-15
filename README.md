@@ -35,6 +35,7 @@ pnpm build      # 型の宣言, セッションの wasm, silica/vite の JS を�
 pnpm build:wasm # セッションの wasm をビルドする
 pnpm build:vite # silica/vite を JS にビルドする
 pnpm check:size # セッションの大きさを測る (先に build:wasm)
+pnpm check:dev  # example の開発サーバが CommonJS を配信しないことを確認する (先に build:wasm と build:vite を実行する)
 cargo test      # セッションのテスト
 ```
 

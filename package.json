@@ -58,6 +58,7 @@
     "build:wasm": "node scripts/build-wasm.ts",
     "build:vite": "tsc -p tsconfig.vite.json",
     "check:size": "node scripts/check-size.ts",
+    "check:dev": "node scripts/check-dev.ts",
     "dev": "pnpm gen && pnpm build:wasm && pnpm build:vite && pnpm --filter silica-example dev",
     "build": "pnpm gen && pnpm build:wasm && tsc -p tsconfig.build.json && pnpm build:vite",
     "prepack": "pnpm build",

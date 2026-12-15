@@ -52,3 +52,5 @@ jobs:
           pnpm pack --pack-destination "$RUNNER_TEMP/pack"
           pnpm --filter silica-example add "silica@file:$(echo "$RUNNER_TEMP"/pack/silica-*.tgz)" --prefer-offline
           pnpm --filter silica-example build
+      # 開発サーバは node_modules 内のパッケージをビルドとは異なる方法で扱うため, インストールしたパッケージでも確認する.
+      - run: pnpm check:dev
