@@ -1,5 +1,6 @@
 // アプリケーションとの契約の型. エントリ (src/index.ts) から出す.
 import type { ReactElement } from 'react';
+import type { AppStorage, StorageBackends } from './appStorage.ts';
 
 declare const windowIdBrand: unique symbol;
 declare const instanceIdBrand: unique symbol;
@@ -41,6 +42,7 @@ export interface WindowOptions {
 export interface AppContext {
   readonly request: OpenRequest;
   readonly instanceId: InstanceId;
+  readonly storage: AppStorage;
   // ウインドウを開き, その id を返す. 開けなければ例外を投げる.
   openWindow(options: WindowOptions): WindowId;
   /**
@@ -90,4 +92,9 @@ export type AppEntry = AppDeclaration | { readonly app: AppDeclaration; readonly
 
 export interface MountOptions {
   readonly apps: readonly AppEntry[];
+  /**
+   * アプリケーションの設定の保存先.
+   * 指定されなかったスコープは localStorage を使用する.
+   */
+  readonly storage?: Partial<StorageBackends>;
 }

@@ -21,7 +21,7 @@ async function desktop(apps: AppDeclaration[], report?: (message: string, error:
   const titles = new Map<WindowId, string>();
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
-  return { launch: createLauncher(session, contents, report), store, titles, contents };
+  return { launch: createLauncher(session, contents, vi.fn(), report), store, titles, contents };
 }
 
 test('宣言そのものは自動起動しない組にし, 組はそのまま使う', () => {
