@@ -6,12 +6,17 @@ import type { Plugin, UserConfig } from 'vite';
 import { type BootOptions, silicaBoot } from './boot.ts';
 import { silicaJapaneseFonts } from './japanese-fonts.ts';
 import { silicaMacros } from './macros.ts';
+import { scanEntries, silicaUnlistedPackages } from './packages.ts';
 
 export type { BootColor, BootOptions } from './boot.ts';
 
 export interface SilicaOptions {
   // 起動画面 (#13).
   readonly boot?: BootOptions;
+  // S2 スタイルマクロを使用し, TS ソースとして配布されるパッケージの名前.
+  // 開発サーバはそれらがインポートするモジュールを事前バンドルする.
+  // ある依存関係で問題が起きた場合は, `'<package> > <dependency>'` の形式で `optimizeDeps.include` に追加するか, `optimizeDeps.exclude` で除外する.
+  readonly packages?: readonly string[];
 }
 
 // S2 の CSS はコンポーネントの間で重なりが多いので, 分けずに1つにまとめた方が小さくなる.
@@ -21,11 +26,18 @@ const s2Styles = {
 };
 
 export default function silica(options: SilicaOptions = {}): Plugin[] {
-  return [...silicaMacros(), silicaJapaneseFonts(), silicaConfig(), silicaBoot(options.boot)];
+  const packages = options.packages ?? [];
+  return [
+    ...silicaMacros(packages),
+    silicaUnlistedPackages(packages),
+    silicaJapaneseFonts(),
+    silicaConfig(packages),
+    silicaBoot(options.boot),
+  ];
 }
 
 // 使う側の設定に混ぜる値. 使う側が指定しているものは, そちらを優先する.
-function silicaConfig(): Plugin {
+function silicaConfig(packages: readonly string[]): Plugin {
   return {
     name: 'silica:config',
     config(config) {
@@ -38,9 +50,11 @@ function silicaConfig(): Plugin {
       const size = sessionWasmSize();
       return {
         optimizeDeps: {
+          entries: scanEntries(packages, config),
           exclude: [
             // silica はソースのまま配る. 事前の束ねに入れず, 使う側のソースと同じく変換する (マクロと define を効かせる).
             'silica',
+            ...packages,
             // マクロのサブパス. 事前の束ねの前の走査はプラグインの変換を通さないので, 普通の import として解決しようとして失敗する.
             '@react-spectrum/s2/style',
           ],

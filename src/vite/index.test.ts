@@ -24,6 +24,7 @@ describe('silica', () => {
     const plugins = silica();
     expect(plugins.map((p) => p.name)).toEqual([
       'silica:unplugin-macros',
+      'silica:unlisted-packages',
       'silica:japanese-fonts',
       'silica:config',
       'silica:boot',

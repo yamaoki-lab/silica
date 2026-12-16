@@ -11,10 +11,12 @@ describe('isMacroTarget', () => {
     ['/app/node_modules/react/index.js', false],
     ['/app/node_modules/silica-extra/src/index.ts', false],
     ['/app/node_modules/silica/node_modules/react/index.js', false],
+    ['/app/node_modules/@demo/pane/src/index.ts', true],
+    ['/app/node_modules/@demo/pane-extra/src/index.ts', false],
     ['/app/src/style.css', false],
     ['/app/src/main.tsx?import', false],
   ])('%s → %s', (id, expected) => {
-    expect(isMacroTarget(id)).toBe(expected);
+    expect(isMacroTarget(id, ['@demo/pane'])).toBe(expected);
   });
 });
 
@@ -26,7 +28,7 @@ test('元のプラグインのフックは, 全て載せ替えている', () => 
 });
 
 test('開発サーバが ?v= を付与したファイル内のマクロを展開する', async () => {
-  const transform = silicaMacros()[0]?.transform;
+  const transform = silicaMacros([])[0]?.transform;
   if (typeof transform !== 'function') throw new Error('マクロプラグインに transform フックがありません');
   const id = `${fileURLToPath(new URL('../../node_modules/silica/src/a.ts', import.meta.url))}?v=0123abcd`;
   const code = "import { style } from '@react-spectrum/s2/style' with { type: 'macro' };\nexport const a = style({ margin: 8 });";

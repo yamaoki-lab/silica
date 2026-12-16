@@ -4,6 +4,7 @@
 // そこでフックを取り出し, 変換の前の振り分けだけを変えたプラグインに載せ替える.
 import macros from 'unplugin-parcel-macros';
 import type { Plugin } from 'vite';
+import { isSourcePackage, packageNameOf } from './packages.ts';
 
 // 載せ替えるフック. 元のプラグインがこれ以外を持つようになったら, テストで気づけるようにする.
 export const handledHooks = [
@@ -17,17 +18,14 @@ export const handledHooks = [
   'watchChange',
 ] as const;
 
-const NODE_MODULES = '/node_modules/';
-
-// 元のプラグインと同じく, JS と TS のファイルだけを見る. node_modules の中は silica のファイルだけを通す.
-// silica の依存を入れ子の node_modules に置くパッケージマネージャもあるので, 最後の node_modules の直下で見分ける.
-export function isMacroTarget(id: string): boolean {
+// 元のプラグインと同様に, JS と TS のファイルのみを対象とする. node_modules 内では, silica と指定されたパッケージのファイルのみを対象とする.
+export function isMacroTarget(id: string, packages: readonly string[]): boolean {
   if (!/\.(js|jsx|ts|tsx)$/.test(id)) return false;
-  const at = id.lastIndexOf(NODE_MODULES);
-  return at === -1 || id.startsWith('silica/', at + NODE_MODULES.length);
+  const name = packageNameOf(id);
+  return name === undefined || isSourcePackage(name, packages);
 }
 
-export function silicaMacros(): Plugin[] {
+export function silicaMacros(packages: readonly string[]): Plugin[] {
   // unplugin が Vite 向けにするのは, transformInclude と loadInclude を前の振り分けにすることだけ.
   // 同じことを, transformInclude を isMacroTarget に替えて行う.
   // フックは unplugin の文脈の型で書かれているが, Vite の文脈で呼ばれる前提のものなので, そのまま this を渡す.
@@ -40,7 +38,7 @@ export function silicaMacros(): Plugin[] {
         function (code, id) {
           // 開発サーバは node_modules 内の .ts と .js ファイルに `?v=` を付与する. プラグインは拡張子から言語を判別する.
           const path = id.replace(/\?v=[\w.-]+$/, '');
-          if (!isMacroTarget(path)) return null;
+          if (!isMacroTarget(path, packages)) return null;
           return Reflect.apply(transform, this, [code, path]);
         },
       resolveId:
