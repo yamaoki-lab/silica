@@ -50,7 +50,7 @@ export interface AppContext {
   closeWindow(id: WindowId): void;
 }
 
-interface AppHandlers {
+export interface AppHandlers {
   /**
    * アプリケーションの実行中に再度開かれた時に呼ばれる.
    * アプリケーションを最前面に出さない場合は false を返す.

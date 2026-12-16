@@ -1,8 +1,8 @@
-// mount のうち, ページの要素と描画に依らない所. セッションのイベントでストアを動かすことと, アプリケーションの起動を持つ.
+// mount のうち, ページや描画に依存しない部分: セッションのイベントからストアを更新する処理と, 登録するアプリケーションの一覧を準備する処理.
 import type { WindowStore } from '../agate/store.ts';
 import type * as pb from '../session/gen/silica/session/v1alpha1/session.ts';
 import type { Session } from '../session/index.ts';
-import type { AppDeclaration, AppEntry, InstanceId, WindowContent, WindowId } from './app.ts';
+import type { AppDeclaration, AppEntry, WindowContent, WindowId } from './app.ts';
 
 let claimed = false;
 
@@ -43,6 +43,9 @@ export function followSession(
       case 'instanceCreated':
         applicationOf.set(body.value.instanceId, body.value.applicationId);
         break;
+      case 'instanceTerminated':
+        applicationOf.delete(body.value.instanceId);
+        break;
       case 'windowOpened': {
         const opened = body.value.window;
         if (opened === undefined) break;
@@ -60,49 +63,4 @@ export function followSession(
       }
     }
   });
-}
-
-// アプリケーションを起動する. 起動の失敗は mount の失敗にせず, そのアプリケーションのエラーとして扱う (今は report に渡すだけ).
-// 各ウインドウの中身を `contents` に追加する. 中身は関数または React 要素であるため, セッションには送信されない.
-export async function launch(
-  session: Session,
-  app: AppDeclaration,
-  contents: Map<WindowId, WindowContent>,
-  report: (message: string, error: unknown) => void = (message, error) => console.error(message, error),
-): Promise<void> {
-  try {
-    const opened = session.send({
-      body: { $case: 'openApplication', value: { applicationId: app.id, newInstance: false } },
-    });
-    if (opened.body?.$case !== 'openApplicationResult') {
-      throw new Error(`セッションがアプリケーションを開かなかった (${opened.body?.$case ?? 'レスポンスが空'})`);
-    }
-    const instanceId = opened.body.value.instanceId as InstanceId;
-    const { default: start } = await app.load();
-    // 起動関数は非同期でもよい (#9 の項目 6). 拒否も起動の失敗として受けるため, 戻り値を待つ.
-    await start({
-      request: {},
-      instanceId,
-      openWindow: ({ title, content }) => {
-        const response = session.send({
-          body: { $case: 'openWindow', value: { instanceId, title, attributes: undefined } },
-        });
-        if (response.body?.$case !== 'openWindowResult') {
-          throw new Error(`セッションがウインドウを開かなかった (${response.body?.$case ?? 'レスポンスが空'})`);
-        }
-        const id = response.body.value.windowId as WindowId;
-        // 開いたイベントは `send` の内部で届くため, ウインドウはその中身よりも先にストアに入る. React はその後のマイクロタスクで描画するため, 描画時には中身が揃っている.
-        contents.set(id, content);
-        return id;
-      },
-      closeWindow: (windowId) => {
-        const response = session.send({ body: { $case: 'closeWindow', value: { windowId } } });
-        if (response.body?.$case !== 'done') {
-          throw new Error(`セッションがウインドウ ${windowId} を閉じませんでした (${response.body?.$case ?? 'レスポンスが空'})`);
-        }
-      },
-    });
-  } catch (error) {
-    report(`アプリケーション ${app.id} を起動できなかった`, error);
-  }
 }

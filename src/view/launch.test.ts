@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { WindowStore } from '../agate/store.ts';
 import { loadSession } from '../session/index.ts';
 import { defineAppStart, type AppDeclaration, type AppStart, type WindowContent, type WindowId } from './app.ts';
-import { claimPage, followSession, launch, toApplications, toLaunchEntries } from './launch.ts';
+import { createLauncher } from './instanceLifecycle.ts';
+import { claimPage, followSession, toApplications, toLaunchEntries } from './launch.ts';
 
 const wasm = readFileSync(new URL('../session/session.wasm', import.meta.url));
 
@@ -14,13 +15,13 @@ const declare = (id: string, start: AppStart = defineAppStart(() => defaultHandl
   load: async () => ({ default: start }),
 });
 
-async function desktop(apps: AppDeclaration[]) {
+async function desktop(apps: AppDeclaration[], report?: (message: string, error: unknown) => void) {
   const session = await loadSession(new Response(wasm), { applications: toApplications(toLaunchEntries(apps)) });
   const store = new WindowStore<WindowId>({ width: 1280, height: 720 });
   const titles = new Map<WindowId, string>();
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
-  return { session, store, titles, contents };
+  return { launch: createLauncher(session, contents, report), store, titles, contents };
 }
 
 test('宣言そのものは自動起動しない組にし, 組はそのまま使う', () => {
@@ -49,8 +50,8 @@ describe('launch', () => {
         return defaultHandlers;
       }),
     );
-    const { session, store, titles, contents } = await desktop([hello]);
-    await launch(session, hello, contents);
+    const { launch, store, titles, contents } = await desktop([hello]);
+    await launch(hello);
     expect(opened).toBeDefined();
     expect(store.entries().map((entry) => entry.id)).toEqual([opened]);
     expect(titles.get(opened!)).toBe('こんにちは');
@@ -67,8 +68,8 @@ describe('launch', () => {
         return defaultHandlers;
       }),
     );
-    const { session, store, titles, contents } = await desktop([hello]);
-    await launch(session, hello, contents);
+    const { launch, store, titles, contents } = await desktop([hello]);
+    await launch(hello);
     close!();
     expect(close).toThrow('閉じませんでした');
     expect(store.entries()).toEqual([]);
@@ -78,9 +79,9 @@ describe('launch', () => {
 
   test('起動の失敗は例外にせず, 報告に渡す', async () => {
     const broken: AppDeclaration = { id: 'yamaoki.example.broken', name: 'broken', load: () => Promise.reject(new Error('読めない')) };
-    const { session, contents } = await desktop([broken]);
     const report = vi.fn();
-    await expect(launch(session, broken, contents, report)).resolves.toBeUndefined();
+    const { launch } = await desktop([broken], report);
+    await expect(launch(broken)).resolves.toBeUndefined();
     expect(report).toHaveBeenCalledWith('アプリケーション yamaoki.example.broken を起動できなかった', new Error('読めない'));
   });
 
@@ -92,16 +93,16 @@ describe('launch', () => {
         throw new Error('設定を読めない');
       }),
     );
-    const { session, contents } = await desktop([failing]);
     const report = vi.fn();
-    await launch(session, failing, contents, report);
+    const { launch } = await desktop([failing], report);
+    await launch(failing);
     expect(report).toHaveBeenCalledWith('アプリケーション yamaoki.example.async を起動できなかった', new Error('設定を読めない'));
   });
 
   test('登録していないアプリケーションは, 起動の失敗として報告に渡す', async () => {
-    const { session, contents } = await desktop([]);
     const report = vi.fn();
-    await launch(session, declare('yamaoki.example.hello'), contents, report);
+    const { launch } = await desktop([], report);
+    await launch(declare('yamaoki.example.hello'));
     expect(report).toHaveBeenCalledOnce();
   });
 });
