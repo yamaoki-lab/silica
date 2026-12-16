@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 import { WindowStore } from '../agate/store.ts';
 import { loadSession } from '../session/index.ts';
-import type { AppDeclaration, AppStart, WindowContent, WindowId } from './app.ts';
+import { defineAppStart, type AppDeclaration, type AppStart, type WindowContent, type WindowId } from './app.ts';
 import { claimPage, followSession, launch, toApplications, toLaunchEntries } from './launch.ts';
 
 const wasm = readFileSync(new URL('../session/session.wasm', import.meta.url));
 
-const declare = (id: string, start: AppStart = () => {}): AppDeclaration => ({
+const defaultHandlers = { open: null, shouldTerminateAfterLastWindowClosed: null, cleanup: null };
+const declare = (id: string, start: AppStart = defineAppStart(() => defaultHandlers)): AppDeclaration => ({
   id,
   name: id,
   load: async () => ({ default: start }),
@@ -41,9 +42,13 @@ describe('launch', () => {
   test('起動関数が開いたウインドウのタイトルと中身を保持する', async () => {
     let opened: WindowId | undefined;
     const content = () => {};
-    const hello = declare('yamaoki.example.hello', ({ openWindow }) => {
-      opened = openWindow({ title: 'こんにちは', content });
-    });
+    const hello = declare(
+      'yamaoki.example.hello',
+      defineAppStart(({ openWindow }) => {
+        opened = openWindow({ title: 'こんにちは', content });
+        return defaultHandlers;
+      }),
+    );
     const { session, store, titles, contents } = await desktop([hello]);
     await launch(session, hello, contents);
     expect(opened).toBeDefined();
@@ -53,13 +58,19 @@ describe('launch', () => {
   });
 
   test('閉じたウインドウはストアから消し, タイトルと中身を捨てる', async () => {
-    let opened: WindowId | undefined;
-    const hello = declare('yamaoki.example.hello', ({ openWindow }) => {
-      opened = openWindow({ title: 'こんにちは', content: () => {} });
-    });
+    let close: (() => void) | undefined;
+    const hello = declare(
+      'yamaoki.example.hello',
+      defineAppStart(({ openWindow, closeWindow }) => {
+        const opened = openWindow({ title: 'こんにちは', content: () => {} });
+        close = () => closeWindow(opened);
+        return defaultHandlers;
+      }),
+    );
     const { session, store, titles, contents } = await desktop([hello]);
     await launch(session, hello, contents);
-    session.send({ body: { $case: 'closeWindow', value: { windowId: opened! } } });
+    close!();
+    expect(close).toThrow('閉じませんでした');
     expect(store.entries()).toEqual([]);
     expect(titles.size).toBe(0);
     expect(contents.size).toBe(0);
@@ -74,10 +85,13 @@ describe('launch', () => {
   });
 
   test('非同期の起動関数の拒否も, 起動の失敗として報告に渡す', async () => {
-    const failing = declare('yamaoki.example.async', async () => {
-      await Promise.resolve();
-      throw new Error('設定を読めない');
-    });
+    const failing = declare(
+      'yamaoki.example.async',
+      defineAppStart(async () => {
+        await Promise.resolve();
+        throw new Error('設定を読めない');
+      }),
+    );
     const { session, contents } = await desktop([failing]);
     const report = vi.fn();
     await launch(session, failing, contents, report);

@@ -95,6 +95,12 @@ export async function launch(
         contents.set(id, content);
         return id;
       },
+      closeWindow: (windowId) => {
+        const response = session.send({ body: { $case: 'closeWindow', value: { windowId } } });
+        if (response.body?.$case !== 'done') {
+          throw new Error(`セッションがウインドウ ${windowId} を閉じませんでした (${response.body?.$case ?? 'レスポンスが空'})`);
+        }
+      },
     });
   } catch (error) {
     report(`アプリケーション ${app.id} を起動できなかった`, error);
