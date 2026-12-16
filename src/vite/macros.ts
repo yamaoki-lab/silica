@@ -38,8 +38,10 @@ export function silicaMacros(): Plugin[] {
       transform:
         transform &&
         function (code, id) {
-          if (!isMacroTarget(id)) return null;
-          return Reflect.apply(transform, this, [code, id]);
+          // 開発サーバは node_modules 内の .ts と .js ファイルに `?v=` を付与する. プラグインは拡張子から言語を判別する.
+          const path = id.replace(/\?v=[\w.-]+$/, '');
+          if (!isMacroTarget(path)) return null;
+          return Reflect.apply(transform, this, [code, path]);
         },
       resolveId:
         resolveId &&

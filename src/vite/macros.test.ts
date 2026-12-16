@@ -1,6 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import macros from 'unplugin-parcel-macros';
 import { describe, expect, test } from 'vitest';
-import { handledHooks, isMacroTarget } from './macros.ts';
+import { handledHooks, isMacroTarget, silicaMacros } from './macros.ts';
 
 describe('isMacroTarget', () => {
   test.each([
@@ -22,4 +23,13 @@ test('元のプラグインのフックは, 全て載せ替えている', () => 
   for (const raw of raws) {
     expect(handledHooks).toEqual(expect.arrayContaining(Object.keys(raw)));
   }
+});
+
+test('開発サーバが ?v= を付与したファイル内のマクロを展開する', async () => {
+  const transform = silicaMacros()[0]?.transform;
+  if (typeof transform !== 'function') throw new Error('マクロプラグインに transform フックがありません');
+  const id = `${fileURLToPath(new URL('../../node_modules/silica/src/a.ts', import.meta.url))}?v=0123abcd`;
+  const code = "import { style } from '@react-spectrum/s2/style' with { type: 'macro' };\nexport const a = style({ margin: 8 });";
+  const result: unknown = await Reflect.apply(transform, { addWatchFile: () => {} }, [code, id]);
+  expect(result).toHaveProperty('code', expect.not.stringContaining('@react-spectrum/s2/style'));
 });
