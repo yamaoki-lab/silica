@@ -4,7 +4,8 @@ const japaneseSans =
   "'Heisei Maru Gothic Std', '平成丸ゴシック Std', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', system-ui, sans-serif";
 const s2Css = /\/@react-spectrum\/s2\/dist\/private\/[^/]+\.css$/;
 const macroCss = /^macro-[a-f0-9]{64}\.css$/;
-const s2Fonts = /\/@react-spectrum\/s2\/dist\/private\/Fonts\.mjs$/;
+// 依存関係オプティマイザはこのパターンをそのまま使用し, Windows ではパスにバックスラッシュが含まれることがある.
+const s2Fonts = /[\\/]@react-spectrum[\\/]s2[\\/]dist[\\/]private[\\/]Fonts\.mjs$/;
 
 function modulePath(id: string): string {
   return id.replace(/\?.*$/, '').replaceAll('\\', '/');
@@ -25,20 +26,21 @@ export function rewriteFonts(code: string, id: string): string | undefined {
     .replace(preload, "if (locale.language !== 'ja' && preloadUrls &&");
 }
 
+// 開発環境では, Spectrum 2 の JS は依存関係の事前バンドルを通る. CSS は通常の Vite の transform に渡される.
+export const fontScriptPlugin = {
+  name: 'silica:japanese-font-script',
+  transform: {
+    filter: { id: s2Fonts },
+    handler: rewriteFonts,
+  },
+} satisfies Rolldown.Plugin;
+
 export function silicaJapaneseFonts(): Plugin {
-  // 開発環境では, Spectrum 2 の JS は依存関係の事前バンドルを通る. CSS は通常の Vite の transform に渡される.
-  const optimizerPlugin: Rolldown.Plugin = {
-    name: 'silica:japanese-font-script',
-    transform: {
-      filter: { id: s2Fonts },
-      handler: rewriteFonts,
-    },
-  };
   return {
     name: 'silica:japanese-fonts',
     enforce: 'pre',
     config() {
-      return { optimizeDeps: { rolldownOptions: { plugins: [optimizerPlugin] } } };
+      return { optimizeDeps: { rolldownOptions: { plugins: [fontScriptPlugin] } } };
     },
     transform(code, id) {
       return rewriteCss(code, id) ?? rewriteFonts(code, id);
