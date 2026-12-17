@@ -11,6 +11,7 @@ Web の画面のフレームワーク. ウインドウの管理, メニュー, �
 - `src/view/`: アプリケーションとの契約と, agate と passion を組み合わせるコンポーネント
 - `src/apps/`: 付属のアプリケーション. `silica/apps` から import する
 - `src/vite/`: silica を組み込む製品の Vite の設定に足すプラグイン (`plugins: [silica(), react()]`). `silica/vite` から import する. 製品のビルド時に Node で動く. 起動画面も index.html に差し込む
+  - S2 スタイルマクロを使用し TS ソースとして配布される別のパッケージを使うには, その名前を指定する: `silica({ packages: ['@example/pane'] })`
 - `src/boot/`: 起動画面について, `silica/vite` とページの両方から参照するもの
 - `src/session/`: セッションを TS から使う所 (ラッパーと, wasm を読んで立ち上げる処理). .proto から生成した型とセッションの wasm もここに作られる (リポジトリには入れない)
 - `session/`: セッション (Rust). アプリケーションとウインドウの状態のうち, OS から見えない側を持つ. ページへは wasm で渡す. テストのシナリオは `session/testdata/scenarios/` にあり, cargo test と pnpm test の両方で流す
