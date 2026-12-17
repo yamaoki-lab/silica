@@ -18,7 +18,9 @@
     "!src/session/gen-json",
     "!src/vite",
     "dist",
-    "!dist/**/testdata"
+    "!dist/**/testdata",
+    "bom.cdx.json",
+    "THIRD_PARTY_LICENSES"
   ],
   "exports": {
     ".": {
@@ -58,10 +60,12 @@
     "build:wasm": "node scripts/build-wasm.ts",
     "build:vite": "tsc -p tsconfig.vite.json",
     "check:size": "node scripts/check-size.ts",
+    "check:pack": "node scripts/check-pack.ts",
     "check:dev": "node scripts/check-dev.ts",
     "dev": "pnpm gen && pnpm build:wasm && pnpm build:vite && pnpm --filter silica-example dev",
-    "build": "pnpm gen && pnpm build:wasm && tsc -p tsconfig.build.json && pnpm build:vite",
-    "prepack": "pnpm build",
+    "build:ts": "tsc -p tsconfig.build.json && pnpm build:vite",
+    "build": "pnpm gen && pnpm build:wasm && pnpm build:ts",
+    "prepack": "pnpm gen && pnpm build:wasm --licenses && pnpm build:ts",
     "typecheck": "pnpm gen && tsc -b",
     "lint": "oxlint",
     "test": "pnpm gen && pnpm build:wasm && vitest run --project=unit",

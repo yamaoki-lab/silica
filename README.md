@@ -42,7 +42,7 @@ cargo test      # セッションのテスト
 
 dev, typecheck, test, build は, 先に .proto から TS の型を作ります (`pnpm gen`). test と build はセッションの wasm もビルドします. dev と build は silica/vite も JS にビルドします.
 
-silica は TS のソースのまま配り, 製品のビルド時に一緒にビルドします. パッケージ (`pnpm pack` の tgz) には, ソースと, 型の宣言 (`dist` の .d.ts) と, ビルド済みのセッションの wasm と, JS にビルドした silica/vite (`dist/vite/` と, そこから参照する `dist/boot/`) が入ります. silica/vite だけを JS にするのは, 製品側の設定を読む時に Node が直に動かし, Node は node_modules の中の .ts を読めないためです.
+silica は TS のソースのまま配り, 製品のビルド時に一緒にビルドします. パッケージ (`pnpm pack` の tgz) には, ソースと, 型の宣言 (`dist` の .d.ts) と, ビルド済みのセッションの wasm と, JS にビルドした silica/vite (`dist/vite/` と, そこから参照する `dist/boot/`) が入ります. silica/vite だけを JS にするのは, 製品側の設定を読む時に Node が直に動かし, Node は node_modules の中の .ts を読めないためです. wasm 内のライブラリのライセンスは, `bom.cdx.json` (CycloneDX) と `THIRD_PARTY_LICENSES` に記載されています. `pnpm pack` は両方のファイルを生成し, `rust-src` が不足している場合は Rust ツールチェーンに追加します.
 
 ## ライセンス
 

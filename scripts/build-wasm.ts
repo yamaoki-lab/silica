@@ -2,11 +2,15 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkWasmLicenseToolchain, writeWasmLicenses } from './wasm-licenses.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
-const built = 'target/wasm32-unknown-unknown/wasm/silica_session.wasm';
+const target = 'wasm32-unknown-unknown';
+const profile = 'wasm';
+const targetBuild = join('target', target, profile);
+const built = join(targetBuild, 'silica_session.wasm');
 const out = 'src/session/session.wasm';
 
 // panic の場所の文字列に, ビルドした所の絶対パス (ホームディレクトリ等) が入る.
@@ -15,20 +19,23 @@ const cargoHome = process.env.CARGO_HOME ?? join(homedir(), '.cargo');
 const remaps = [`${root}=.`, `${join(cargoHome, 'registry', 'src')}=cargo`];
 const rustflags = remaps.map((remap) => `--remap-path-prefix=${remap}`);
 
-execFileSync(
+const includeLicenses = process.argv.includes('--licenses');
+if (includeLicenses) checkWasmLicenseToolchain(root);
+const artifacts = execFileSync(
   'cargo',
   [
     'build',
+    ...(includeLicenses ? ['--locked', '--message-format=json-render-diagnostics'] : []),
     '--target',
-    'wasm32-unknown-unknown',
+    target,
     '--profile',
-    'wasm',
+    profile,
     '-p',
     'silica-session',
     '--config',
-    `target.wasm32-unknown-unknown.rustflags = ${JSON.stringify(rustflags)}`,
+    `target.${target}.rustflags = ${JSON.stringify(rustflags)}`,
   ],
-  { cwd: root, stdio: 'inherit' },
+  { cwd: root, encoding: 'utf8', stdio: ['inherit', includeLicenses ? 'pipe' : 'inherit', 'inherit'] },
 );
 
 // wasm-opt は pnpm で入れたもの (binaryen) を使い, 手元と CI で同じバージョンにする.
@@ -49,3 +56,17 @@ execFileSync(
   ],
   { cwd: root, stdio: 'inherit' },
 );
+
+if (includeLicenses) {
+  const wasmDeps = join(root, targetBuild, 'deps');
+  const libraryIds = new Set<string>();
+  for (const line of artifacts.trim().split('\n')) {
+    const message = JSON.parse(line);
+    // ホスト側のビルドスクリプトと手続き型マクロは Wasm ターゲットディレクトリの外に出力される.
+    if (message.reason === 'compiler-artifact' && message.manifest_path !== join(root, 'session', 'Cargo.toml')
+        && message.filenames.some((file: string) => dirname(file) === wasmDeps && file.endsWith('.rlib'))) {
+      libraryIds.add(message.package_id);
+    }
+  }
+  writeWasmLicenses(root, target, libraryIds);
+}
