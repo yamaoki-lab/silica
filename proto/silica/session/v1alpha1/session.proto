@@ -13,6 +13,8 @@ message Request {
     OpenWindow open_window = 4;
     CloseWindow close_window = 5;
     BringWindowToFront bring_window_to_front = 6;
+    BringInstanceToFront bring_instance_to_front = 7;
+    TerminateInstance terminate_instance = 8;
   }
 }
 
@@ -44,6 +46,7 @@ message Event {
     WindowOpened window_opened = 3;
     WindowClosed window_closed = 4;
     FrontWindowChanged front_window_changed = 5;
+    InstanceTerminated instance_terminated = 6;
   }
 }
 
@@ -85,6 +88,17 @@ message CloseWindow {
 // ウインドウを前面にする. モーダルのウインドウが止めている時は断る.
 message BringWindowToFront {
   uint32 window_id = 1;
+}
+
+// このインスタンスを最前面に移動する.
+// 最も最近最前面にあったウインドウを選択する.
+message BringInstanceToFront {
+  uint32 instance_id = 1;
+}
+
+// 残っているすべてのウインドウを閉じ, その後インスタンスを削除する.
+message TerminateInstance {
+  uint32 instance_id = 1;
 }
 
 // 成功した時のレスポンス
@@ -144,6 +158,11 @@ message InstanceCreated {
 
 // アプリケーションを開いた時に, 新しく作らず既存のインスタンスに渡した.
 message ForwardedToInstance {
+  uint32 instance_id = 1;
+}
+
+// 残っているウインドウがすべて閉じられ, 最前面のウインドウが変更された後に送信される.
+message InstanceTerminated {
   uint32 instance_id = 1;
 }
 

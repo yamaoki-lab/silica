@@ -1,5 +1,7 @@
 //! セッションの状態と, リクエストの処理.
 
+mod instance_lifecycle;
+
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -78,6 +80,10 @@ impl Session {
             Some(request::Body::BringWindowToFront(r)) => {
                 self.bring_window_to_front(r, &mut events)
             }
+            Some(request::Body::BringInstanceToFront(r)) => {
+                self.bring_instance_to_front(r, &mut events)
+            }
+            Some(request::Body::TerminateInstance(r)) => self.terminate_instance(r, &mut events),
             // prost は知らない oneof を読み飛ばすので, セッションより新しいリクエストは body が空で届く.
             None => Ok(response::Body::Unsupported(Unsupported {})),
         };
@@ -181,9 +187,7 @@ impl Session {
         request: OpenWindow,
         events: &mut Vec<Event>,
     ) -> Result<response::Body, RejectReason> {
-        if !self.instances.iter().any(|i| i.id == request.instance_id) {
-            return Err(RejectReason::UnknownInstance);
-        }
+        self.instance_index(request.instance_id)?;
         let attributes = request.attributes.unwrap_or_default();
         let parent_id = attributes.parent_window_id;
         if parent_id != 0 {
@@ -226,8 +230,12 @@ impl Session {
         if self.window(request.window_id).is_none() {
             return Err(RejectReason::UnknownWindow);
         }
-        // 親から順に子孫を集め, 逆の順 (子から先) に閉じる.
-        let mut closing = vec![request.window_id];
+        self.close_window_trees(vec![request.window_id], events);
+        Ok(response::Body::Done(Done {}))
+    }
+
+    fn close_window_trees(&mut self, mut closing: Vec<u32>, events: &mut Vec<Event>) {
+        // 親から下に向かって子孫を収集し, 逆順 (子を先) に閉じる.
         let mut i = 0;
         while i < closing.len() {
             let parent_id = closing[i];
@@ -254,7 +262,6 @@ impl Session {
                 .map_or(0, |w| w.id);
             self.set_front(next, events);
         }
-        Ok(response::Body::Done(Done {}))
     }
 
     fn bring_window_to_front(

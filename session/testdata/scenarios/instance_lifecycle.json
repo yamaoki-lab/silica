@@ -1,0 +1,264 @@
+[
+  {
+    "name": "インスタンスを終了すると親より先に子が閉じられ, 別のインスタンスが 1 度だけ最前面に移動する",
+    "steps": [
+      {
+        "request": {"registerApplications": {"applications": [{"id": "yamaoki.editor"}, {"id": "yamaoki.viewer"}]}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.viewer"}},
+        "response": {"openApplicationResult": {"instanceId": 1}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.viewer", "instanceId": 1}}]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "Viewer", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 1}},
+        "events": [
+          {"windowOpened": {"window": {"id": 1, "instanceId": 1, "title": "Viewer", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 1}}
+        ]
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.editor"}},
+        "response": {"openApplicationResult": {"instanceId": 2}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.editor", "instanceId": 2}}]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2, "title": "Document", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 2}},
+        "events": [
+          {"windowOpened": {"window": {"id": 2, "instanceId": 2, "title": "Document", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 2}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2, "title": "Panel", "attributes": {"parentWindowId": 2}}},
+        "response": {"openWindowResult": {"windowId": 3}},
+        "events": [
+          {"windowOpened": {"window": {"id": 3, "instanceId": 2, "title": "Panel", "attributes": {"parentWindowId": 2}}}},
+          {"frontWindowChanged": {"windowId": 3}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2, "title": "Dialog", "attributes": {"parentWindowId": 3}}},
+        "response": {"openWindowResult": {"windowId": 4}},
+        "events": [
+          {"windowOpened": {"window": {"id": 4, "instanceId": 2, "title": "Dialog", "attributes": {"parentWindowId": 3}}}},
+          {"frontWindowChanged": {"windowId": 4}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2, "title": "Other document", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 5}},
+        "events": [
+          {"windowOpened": {"window": {"id": 5, "instanceId": 2, "title": "Other document", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 5}}
+        ]
+      },
+      {
+        "request": {"bringWindowToFront": {"windowId": 2}},
+        "response": {"done": {}},
+        "events": [{"frontWindowChanged": {"windowId": 2}}]
+      },
+      {
+        "request": {"terminateInstance": {"instanceId": 2}},
+        "response": {"done": {}},
+        "events": [
+          {"windowClosed": {"windowId": 4}},
+          {"windowClosed": {"windowId": 3}},
+          {"windowClosed": {"windowId": 5}},
+          {"windowClosed": {"windowId": 2}},
+          {"frontWindowChanged": {"windowId": 1}},
+          {"instanceTerminated": {"instanceId": 2}}
+        ]
+      },
+      {
+        "request": {"terminateInstance": {"instanceId": 2}},
+        "response": {"rejected": {"reason": "REJECT_REASON_UNKNOWN_INSTANCE"}}
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2}},
+        "response": {"rejected": {"reason": "REJECT_REASON_UNKNOWN_INSTANCE"}}
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.editor"}},
+        "response": {"openApplicationResult": {"instanceId": 3}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.editor", "instanceId": 3}}]
+      },
+      {
+        "request": {"terminateInstance": {"instanceId": 3}},
+        "response": {"done": {}},
+        "events": [{"instanceTerminated": {"instanceId": 3}}]
+      },
+      {
+        "request": {"terminateInstance": {"instanceId": 1}},
+        "response": {"done": {}},
+        "events": [
+          {"windowClosed": {"windowId": 1}},
+          {"frontWindowChanged": {"windowId": 0}},
+          {"instanceTerminated": {"instanceId": 1}}
+        ]
+      }
+    ]
+  },
+  {
+    "name": "インスタンスを最前面に移動すると最も最近最前面にあったウインドウが選択される",
+    "steps": [
+      {
+        "request": {"registerApplications": {"applications": [{"id": "yamaoki.editor"}, {"id": "yamaoki.viewer"}]}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.editor"}},
+        "response": {"openApplicationResult": {"instanceId": 1}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.editor", "instanceId": 1}}]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "First", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 1}},
+        "events": [
+          {"windowOpened": {"window": {"id": 1, "instanceId": 1, "title": "First", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 1}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "Second", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 2}},
+        "events": [
+          {"windowOpened": {"window": {"id": 2, "instanceId": 1, "title": "Second", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 2}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "Search", "attributes": {"activation": "WINDOW_ACTIVATION_ON_KEY_INPUT"}}},
+        "response": {"openWindowResult": {"windowId": 3}},
+        "events": [{"windowOpened": {"window": {"id": 3, "instanceId": 1, "title": "Search", "attributes": {"activation": "WINDOW_ACTIVATION_ON_KEY_INPUT"}}}}]
+      },
+      {
+        "request": {"bringWindowToFront": {"windowId": 1}},
+        "response": {"done": {}},
+        "events": [{"frontWindowChanged": {"windowId": 1}}]
+      },
+      {
+        "request": {"bringWindowToFront": {"windowId": 3}},
+        "response": {"done": {}},
+        "events": [{"frontWindowChanged": {"windowId": 3}}]
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 1}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.viewer"}},
+        "response": {"openApplicationResult": {"instanceId": 2}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.viewer", "instanceId": 2}}]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2, "title": "Viewer", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 4}},
+        "events": [
+          {"windowOpened": {"window": {"id": 4, "instanceId": 2, "title": "Viewer", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 4}}
+        ]
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 1}},
+        "response": {"done": {}},
+        "events": [{"frontWindowChanged": {"windowId": 1}}]
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 1}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 99}},
+        "response": {"rejected": {"reason": "REJECT_REASON_UNKNOWN_INSTANCE"}}
+      }
+    ]
+  },
+  {
+    "name": "インスタンスを最前面に移動する際, モーダルにブロックされているウインドウはスキップされ, 選択できるウインドウがない場合は何も変更しない",
+    "steps": [
+      {
+        "request": {"registerApplications": {"applications": [{"id": "yamaoki.editor"}, {"id": "yamaoki.viewer"}]}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.editor"}},
+        "response": {"openApplicationResult": {"instanceId": 1}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.editor", "instanceId": 1}}]
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 1}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "First", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 1}},
+        "events": [
+          {"windowOpened": {"window": {"id": 1, "instanceId": 1, "title": "First", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 1}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "Second", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 2}},
+        "events": [
+          {"windowOpened": {"window": {"id": 2, "instanceId": 1, "title": "Second", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 2}}
+        ]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "Indicator", "attributes": {"activation": "WINDOW_ACTIVATION_NEVER"}}},
+        "response": {"openWindowResult": {"windowId": 3}},
+        "events": [{"windowOpened": {"window": {"id": 3, "instanceId": 1, "title": "Indicator", "attributes": {"activation": "WINDOW_ACTIVATION_NEVER"}}}}]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 1, "title": "Dialog", "attributes": {"parentWindowId": 2, "modality": "WINDOW_MODALITY_PARENT", "activation": "WINDOW_ACTIVATION_ON_KEY_INPUT"}}},
+        "response": {"openWindowResult": {"windowId": 4}},
+        "events": [{"windowOpened": {"window": {"id": 4, "instanceId": 1, "title": "Dialog", "attributes": {"parentWindowId": 2, "modality": "WINDOW_MODALITY_PARENT", "activation": "WINDOW_ACTIVATION_ON_KEY_INPUT"}}}}]
+      },
+      {
+        "request": {"openApplication": {"applicationId": "yamaoki.viewer"}},
+        "response": {"openApplicationResult": {"instanceId": 2}},
+        "events": [{"instanceCreated": {"applicationId": "yamaoki.viewer", "instanceId": 2}}]
+      },
+      {
+        "request": {"openWindow": {"instanceId": 2, "title": "Viewer", "attributes": {}}},
+        "response": {"openWindowResult": {"windowId": 5}},
+        "events": [
+          {"windowOpened": {"window": {"id": 5, "instanceId": 2, "title": "Viewer", "attributes": {}}}},
+          {"frontWindowChanged": {"windowId": 5}}
+        ]
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 1}},
+        "response": {"done": {}},
+        "events": [{"frontWindowChanged": {"windowId": 1}}]
+      },
+      {
+        "request": {"closeWindow": {"windowId": 1}},
+        "response": {"done": {}},
+        "events": [
+          {"windowClosed": {"windowId": 1}},
+          {"frontWindowChanged": {"windowId": 5}}
+        ]
+      },
+      {
+        "request": {"bringInstanceToFront": {"instanceId": 1}},
+        "response": {"done": {}}
+      },
+      {
+        "request": {"terminateInstance": {"instanceId": 1}},
+        "response": {"done": {}},
+        "events": [
+          {"windowClosed": {"windowId": 4}},
+          {"windowClosed": {"windowId": 3}},
+          {"windowClosed": {"windowId": 2}},
+          {"instanceTerminated": {"instanceId": 1}}
+        ]
+      }
+    ]
+  }
+]
