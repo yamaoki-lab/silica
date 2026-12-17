@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { build } from 'vite';
 import { describe, expect, test } from 'vitest';
-import { rewriteCss, rewriteFonts, silicaJapaneseFonts } from './japanese-fonts.ts';
+import { fontScriptPlugin, rewriteCss, rewriteFonts, silicaJapaneseFonts } from './japanese-fonts.ts';
 
 // インストールされている Spectrum 2 の dist/private フォルダ. アップデートによって書き換えが機能しなくなった場合, これらのテストで検知できる.
 const s2Private = join(dirname(createRequire(import.meta.url).resolve('@react-spectrum/s2/package.json')), 'dist/private');
@@ -52,6 +52,13 @@ describe('rewriteFonts', () => {
 
   test('他のファイルは変更しない', () => {
     expect(rewriteFonts('let x = 1;', '/app/node_modules/@react-spectrum/s2/dist/private/Provider.mjs')).toBeUndefined();
+  });
+
+  test.each([
+    ['/app/node_modules/@react-spectrum/s2/dist/private/Fonts.mjs'],
+    ['C:\\app\\node_modules\\@react-spectrum\\s2\\dist\\private\\Fonts.mjs'],
+  ])('依存関係オプティマイザのフィルタが %s に一致する', (id) => {
+    expect(fontScriptPlugin.transform.filter.id.test(id)).toBe(true);
   });
 
   test('書き換え対象のコードが見つからない場合は失敗する', () => {
