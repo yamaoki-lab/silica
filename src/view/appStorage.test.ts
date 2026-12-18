@@ -66,6 +66,14 @@ test('同じバックエンドを使用していても, 端末スコープとユ
   ]);
 });
 
+test.each([[NaN], [Infinity], [{ size: [1, -Infinity] }]])('%j は拒否され, 保存されている値が維持される', async (value) => {
+  const { backend } = memoryBackend();
+  const { device } = createAppStorage('yamaoki.map', storageView(), { device: backend });
+  await device.write('size', 17);
+  await expect(device.write('size', value)).rejects.toThrow('size');
+  expect(await device.read('size')).toBe(17);
+});
+
 test('どちらのスコープも既定では localStorage を使用し, それぞれ個別に置き換えられる', async () => {
   const view = storageView();
   const storage = createAppStorage('yamaoki.map', view);

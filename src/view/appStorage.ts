@@ -49,10 +49,20 @@ export interface AppStorage {
   readonly user: ScopedStorage;
 }
 
+// JSON は NaN と Infinity を null に変換してしまうが, null はアプリケーション自身が保存できる値でもある.
+// `number` 型にはこれらが含まれるため, すべてのバックエンドに対してここで検証する.
+function hasOnlyFiniteNumbers(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value);
+  return typeof value !== 'object' || value === null || Object.values(value).every(hasOnlyFiniteNumbers);
+}
+
 function scope(backend: StorageBackend, prefix: string): ScopedStorage {
   return {
     read: (key) => backend.read(prefix + key),
-    write: (key, value) => backend.write(prefix + key, value as StorageValue),
+    async write(key, value) {
+      if (!hasOnlyFiniteNumbers(value)) throw new Error(`設定 "${key}" の値に NaN または Infinity が含まれています`);
+      await backend.write(prefix + key, value as StorageValue);
+    },
     remove: (key) => backend.remove(prefix + key),
     subscribe: (key, listener) => backend.subscribe(prefix + key, listener),
   };
