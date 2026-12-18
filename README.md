@@ -2,7 +2,62 @@
 
 Web の画面のフレームワーク. ウインドウの管理, メニュー, 見た目を持ち, silica を組み込む製品がアプリケーションを登録して画面を作る.
 
-作り始めたところで, まだ使えるコンポーネントはありません.
+各バージョンでできることと, まだできないことは `docs/releases/` のリリースノートに記載されています.
+
+## 使い方
+
+GitHub リリースから tarball を追加し, あわせて silica がプロダクトと共有するライブラリを追加してください.
+
+```sh
+pnpm add https://github.com/yamaoki-lab/silica/releases/download/v0.1.0/silica-0.1.0.tgz @react-spectrum/s2 react react-dom
+pnpm add -D vite @vitejs/plugin-react
+```
+
+silica の依存関係が `@swc/core` を使用するため, `pnpm-workspace.yaml` でそのビルドスクリプトを許可してください.
+
+```yaml
+allowBuilds:
+  '@swc/core': true
+```
+
+プラグインを `vite.config.ts` に追加してください.
+
+```ts
+import react from '@vitejs/plugin-react';
+import silica from 'silica/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({ plugins: [silica(), react()] });
+```
+
+ページのエントリファイルにアプリケーションを登録してください.
+デスクトップはその要素のサイズになるため, 要素に高さを指定してください.
+
+```ts
+import '@react-spectrum/s2/page.css';
+import { mount } from 'silica';
+
+await mount(document.getElementById('root')!, {
+  apps: [{ app: { id: 'example.hello', name: 'Hello', load: () => import('./hello') }, autostart: true }],
+});
+```
+
+アプリケーションは, 起動関数をエクスポートするモジュールです (`hello.ts`).
+
+```ts
+import { defineAppStart } from 'silica';
+
+export default defineAppStart(({ openWindow }) => {
+  openWindow({
+    title: 'Hello',
+    content: (el) => {
+      el.textContent = 'Hello';
+    },
+  });
+  // null はデフォルトの動作を意味します.
+  return { open: null, shouldTerminateAfterLastWindowClosed: null, cleanup: null };
+});
+```
 
 ## 構成
 

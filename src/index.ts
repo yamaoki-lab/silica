@@ -1,4 +1,4 @@
-// パッケージの "." から出すもの. エントリ (mount と <Desktop>) と, アプリケーションとの契約の型.
+// パッケージが "." からエクスポートするもの: エントリ (mount) とアプリケーションとの契約.
 export type {
   AppContext,
   AppDeclaration,
