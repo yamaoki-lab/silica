@@ -1,5 +1,6 @@
 import { createElement, useEffect, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { defineAppStart } from './app.ts';
 import type { DesktopProps } from './Desktop.tsx';
 import { mount } from './mount.tsx';
 
@@ -62,10 +63,11 @@ test('ウインドウの React の中身で捕捉されたエラーはページ�
           id: 'yamaoki.test.broken',
           name: 'broken',
           load: async () => ({
-            default: ({ openWindow }) => {
+            default: defineAppStart(({ openWindow }) => {
               openWindow({ title: 'broken', content: createElement(BrokenContent) });
               openWindow({ title: 'healthy', content: createElement('p', null, 'healthy content') });
-            },
+              return { open: null, shouldTerminateAfterLastWindowClosed: null, cleanup: null };
+            }),
           }),
         },
       },

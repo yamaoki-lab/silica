@@ -13,4 +13,5 @@ export type {
   WindowId,
   WindowOptions,
 } from './view/app.ts';
+export { defineAppStart } from './view/app.ts';
 export { mount } from './view/mount.tsx';
