@@ -3,6 +3,7 @@
 import type { Session } from '../session/index.ts';
 import type { AppDeclaration, AppHandlers, InstanceId, OpenRequest, WindowContent, WindowId } from './app.ts';
 import { defaultAppHandlers, normalizeAppHandlers } from './appHandlers.ts';
+import type { AppStorage } from './appStorage.ts';
 
 interface PendingOpen {
   request: OpenRequest;
@@ -25,6 +26,7 @@ type ReportError = (message: string, error: unknown) => void;
 export function createLauncher(
   session: Session,
   contents: Map<WindowId, WindowContent>,
+  storageFor: (applicationId: string) => AppStorage,
   report: ReportError = (message, error) => console.error(message, error),
 ): (app: AppDeclaration, request?: OpenRequest) => Promise<void> {
   const instances = new Map<number, Instance>();
@@ -157,6 +159,7 @@ export function createLauncher(
       const handlers = await start({
         request,
         instanceId,
+        storage: storageFor(app.id),
         openWindow: ({ title, content }) => {
           const response = session.send({
             body: { $case: 'openWindow', value: { instanceId, title, attributes: undefined } },

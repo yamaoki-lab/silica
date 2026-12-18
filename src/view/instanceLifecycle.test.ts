@@ -21,7 +21,7 @@ const viewer = application('viewer', defineAppStart(({ openWindow }) => {
 async function scenario(...apps: AppDeclaration[]) {
   const session = await loadSession(new Response(wasm), { applications: toApplications(toLaunchEntries(apps)) });
   const report = vi.fn();
-  const launch = createLauncher(session, new Map<WindowId, WindowContent>(), report);
+  const launch = createLauncher(session, new Map<WindowId, WindowContent>(), vi.fn(), report);
   const fronts: number[] = [];
   const ended: number[] = [];
   session.subscribe(({ body }) => {

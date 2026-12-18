@@ -14,4 +14,5 @@ export type {
   WindowOptions,
 } from './view/app.ts';
 export { defineAppStart } from './view/app.ts';
+export type { AppStorage, ScopedStorage, StorageBackend, StorageBackends, StorageValue } from './view/appStorage.ts';
 export { mount } from './view/mount.tsx';
