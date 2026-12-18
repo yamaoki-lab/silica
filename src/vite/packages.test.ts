@@ -29,6 +29,7 @@ beforeAll(() => {
       exports: {
         '.': { types: './dist/index.d.ts', default: './src/index.ts' },
         './parts/*': './src/parts/*.ts',
+        './testing': './src/testing.ts',
       },
     }),
     'node_modules/@demo/pane/src/index.ts': [
@@ -37,6 +38,8 @@ beforeAll(() => {
       'export const pane: unknown[] = [style({ padding: 16 }), value];',
     ].join('\n'),
     'node_modules/@demo/pane/src/parts/part.ts': 'export const part = 1;',
+    // 製品はこのエクスポートを使用しないため, これがインポートするパッケージはインストールされていない.
+    'node_modules/@demo/pane/src/testing.ts': "export { default } from 'not-installed/helper';",
     'node_modules/only-subpath/package.json': JSON.stringify({
       name: 'only-subpath',
       exports: { './value': './value.js' },
@@ -96,7 +99,7 @@ describe('silica({ packages })', () => {
 });
 
 describe('scanEntries', () => {
-  const files = ['node_modules/@demo/pane/src/index.ts', 'node_modules/@demo/pane/src/parts/**/*.ts'];
+  const files = ['index.ts', 'parts/**/*.ts', 'testing.ts'].map((path) => `node_modules/@demo/pane/src/${path}`);
 
   test('packages が指定されていない場合はエントリを変更しない', () => {
     expect(scanEntries([], { root })).toBeUndefined();
