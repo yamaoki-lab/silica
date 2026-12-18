@@ -1,0 +1,92 @@
+# v* タグがプッシュされた時, 検証を行い, tarball をビルドし, 承認後に GitHub リリースとして公開する.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      prerelease: ${{ steps.validate.outputs.prerelease }}
+      tag-object: ${{ steps.validate.outputs.tag-object }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: タグとリリースノートを検証する
+        id: validate
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          tag_object=$(git rev-parse --verify "refs/tags/$RELEASE_TAG")
+          if [[ $(git rev-parse "$tag_object^{commit}") != "$(git rev-parse HEAD)" ]]; then
+            echo "タグ $RELEASE_TAG はチェックアウトされたコミットを指していません" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/pack"
+          prerelease=$(node scripts/check-release.ts "$RELEASE_TAG" "$RUNNER_TEMP/pack/release-notes.md")
+          printf 'prerelease=%s\ntag-object=%s\n' "$prerelease" "$tag_object" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/check-package
+        with:
+          # リリースがキャッシュに依存しないよう, 依存関係を再度ダウンロードする.
+          cache: 'false'
+      - name: tarball とリリースノートをアップロードする
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.ref_name }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pack/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # この環境には必須レビュアが設定されている.
+    # 存在しない場合, GitHub は必須レビュアなしで環境を作成してしまう.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/release
+      - name: リリースを公開する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          TAG_OBJECT: ${{ needs.build.outputs.tag-object }}
+        run: |
+          # リリースが承認を待っている間に, タグが移動された可能性がある.
+          current_tag_object=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')
+          if [[ "$current_tag_object" != "$TAG_OBJECT" ]]; then
+            echo "tarball のビルド後にタグ $RELEASE_TAG が変更されました" >&2
+            exit 1
+          fi
+          assets=("$RUNNER_TEMP"/release/silica-*.tgz)
+          if [[ ${#assets[@]} != 1 || ! -f "${assets[0]}" ]]; then
+            echo "公開する tarball は 1 つだけでなければなりません" >&2
+            exit 1
+          fi
+          # 添付するファイルがある場合, gh はドラフトを作成し, ファイルをアップロードしてから公開する.
+          gh release create --verify-tag --title "$RELEASE_TAG" \
+            --notes-file "$RUNNER_TEMP/release/release-notes.md" --generate-notes \
+            --prerelease="$PRERELEASE" -- "$RELEASE_TAG" "${assets[0]}"

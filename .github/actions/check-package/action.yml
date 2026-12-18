@@ -1,0 +1,63 @@
+name: Check package
+description: リポジトリとパッケージの検証を実行し, tarball を $RUNNER_TEMP/pack に残す.
+inputs:
+  cache:
+    description: pnpm ストアをキャッシュに保持するかどうか.
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    # pnpm のバージョンは package.json の packageManager から読む.
+    - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      with:
+        cache: ${{ inputs.cache }}
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version-file: .node-version # yamaoki-lint:ignore
+        package-manager-cache: false
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    # Rust のバージョン, ターゲット, コンポーネントは rust-toolchain.toml から読む. rustup は GitHub の環境に入っている.
+    - run: rustup toolchain install
+      shell: bash
+    - run: pnpm typecheck
+      shell: bash
+    - run: pnpm lint
+      shell: bash
+    - run: pnpm exec buf lint
+      shell: bash
+    - run: cargo fmt --check
+      shell: bash
+    # セッションは手元 (テスト) と wasm の両方でビルドするので, clippy も両方にかける.
+    - run: cargo clippy --all-targets -- -D warnings
+      shell: bash
+    - run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
+      shell: bash
+    - run: cargo test
+      shell: bash
+    - run: pnpm test
+      shell: bash
+    - run: pnpm build
+      shell: bash
+    # サイズ上限を超えたら落とす. 値はジョブの要約にも出す.
+    - run: pnpm check:size
+      shell: bash
+    # 使う側と同じく, パッケージ (tgz) から入れた silica でサンプルをビルドする.
+    # パッケージに入れ忘れたファイルや, node_modules の中に置いた時だけ起きる壊れ方を見つける.
+    # silica の依存を解決するメタデータは, キャッシュが無い PR の最初の回には手元に無いので, --prefer-offline で足りない分だけ取りに行く.
+    - name: build (example)
+      shell: bash
+      run: |
+        pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+        packages=("$RUNNER_TEMP"/pack/silica-*.tgz)
+        if [[ ${#packages[@]} != 1 || ! -f "${packages[0]}" ]]; then
+          echo "$RUNNER_TEMP/pack 内の tarball は 1 つだけでなければなりません" >&2
+          exit 1
+        fi
+        package=${packages[0]}
+        pnpm check:pack "$package"
+        pnpm --filter silica-example add "silica@file:$package" --prefer-offline
+        pnpm --filter silica-example build
+    # 開発サーバは node_modules 内のパッケージをビルドとは異なる方法で扱うため, インストールしたパッケージでも確認する.
+    - run: pnpm check:dev
+      shell: bash
