@@ -1,6 +1,6 @@
 // 表示を確認する状態を切り替えるリンクを, ページの右下に重ねて表示する. URL を打ちにくい端末 (タブレット等) で使う暫定のもの.
 // silica が描く #root の外 (body の直下) に置き, silica には触らない. 見た目は index.html の .case-links.
-import { LANGS, TITLE_CASES, type TitleCase, measuresDrag, selectedTitleCase } from './cases.ts'
+import { LANGS, TITLE_CASES, type TitleCase, WINDOW_COUNTS, measuresDrag, selectedTitleCase, selectedWindowCount } from './cases.ts'
 
 // 文書の言語を当てた後に呼ぶ. 測った結果を下に足せるよう, リンクを並べた要素を返す.
 export function showCaseLinks(): HTMLElement {
@@ -11,6 +11,9 @@ export function showCaseLinks(): HTMLElement {
     row(LANGS.map((lang) => link(lang, 'lang', lang, lang === document.documentElement.lang))),
     row(
       (Object.keys(TITLE_CASES) as TitleCase[]).map((name) => link(name, 'title', name, name === selectedTitleCase())),
+    ),
+    row(
+      WINDOW_COUNTS.map((count) => link(`windows ${count}`, 'windows', String(count), count === selectedWindowCount())),
     ),
     row([link('measure drag', 'measure', 'drag', measuresDrag())]),
   )
