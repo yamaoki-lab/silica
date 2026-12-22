@@ -7,6 +7,7 @@ import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
 import type { MountOptions, WindowContent, WindowId } from './app.ts';
 import { createAppStorage } from './appStorage.ts';
 import { Desktop } from './Desktop.tsx';
+import { followFrontWindow } from './frontWindow.ts';
 import { createLauncher } from './instanceLifecycle.ts';
 import { claimPage, followSession, toApplications, toLaunchEntries } from './launch.ts';
 
@@ -27,6 +28,7 @@ export async function mount(el: HTMLElement, { apps, storage }: MountOptions): P
   const titles = new Map<WindowId, string>();
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
+  const front = followFrontWindow(session, store);
   const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage));
 
   await new Promise<void>((resolve, reject) => {
@@ -42,6 +44,7 @@ export async function mount(el: HTMLElement, { apps, storage }: MountOptions): P
     createRoot(el, { onUncaughtError, onCaughtError }).render(
       <Desktop
         store={store}
+        front={front}
         titleOf={(id) => titles.get(id) ?? ''}
         contentOf={(id) => contents.get(id)}
         onReady={onReady}

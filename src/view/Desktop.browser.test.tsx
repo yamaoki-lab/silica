@@ -5,8 +5,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { WindowStore } from '../agate/store.ts';
 import type { WindowContent } from './app.ts';
 import { Desktop } from './Desktop.tsx';
+import type { FrontWindow } from './frontWindow.ts';
 
 // ウインドウの中身の描画. `mount` は 1 ページにつき 1 回しか呼び出せないため, ここでは `Desktop` を直接描画し, 捕捉された例外を `mount` と同様にページに報告する.
+const front: FrontWindow<number> = { get: () => undefined, subscribe: () => () => {}, request: () => {} };
 let el: HTMLElement;
 let root: Root;
 let store: WindowStore<number>;
@@ -21,7 +23,7 @@ beforeEach(() => {
   contents = new Map();
   reportError = vi.spyOn(window, 'reportError').mockImplementation(() => {});
   root = createRoot(el, { onCaughtError: (error) => window.reportError(error) });
-  root.render(<Desktop store={store} titleOf={(id) => `ウインドウ ${id}`} contentOf={(id) => contents.get(id)} />);
+  root.render(<Desktop store={store} front={front} titleOf={(id) => `ウインドウ ${id}`} contentOf={(id) => contents.get(id)} />);
 });
 
 afterEach(() => {

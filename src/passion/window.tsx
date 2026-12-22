@@ -1,11 +1,13 @@
 // デスクトップとウインドウの見た目. S2 を読むのは passion だけにし, view は S2 を直接使わない.
 // 見た目を S2 から差し替える時に, passion の中だけを替えれば済むようにするため. props にも S2 の型を出さない.
 import { Provider } from '@react-spectrum/s2';
-import { style } from '@react-spectrum/s2/style' with { type: 'macro' };
+import { css, style } from '@react-spectrum/s2/style' with { type: 'macro' };
 import type { ReactNode, Ref } from 'react';
 
+// ウインドウの z-index の値は互いにのみ比較され, デスクトップ周囲のページとは比較されない.
 const desktop = style({
   position: 'relative',
+  isolation: 'isolate',
   width: 'full',
   height: 'full',
   overflow: 'hidden',
@@ -25,10 +27,31 @@ const windowRoot = style({
   position: 'absolute',
   top: 0,
   left: 0,
+  borderRadius: 'lg',
 });
 
+// 背面のウインドウを透けて見えるものをぼかす.
+// フレーム自身に描くと背景に覆われてしまうため, フレームの下に描く.
+// 透けて見える量が少なくぼかしに色の段差が見えてしまうため, 細かい灰色のノイズで崩す.
+// ノイズは粒子を見えにくくするため半分の大きさで描き, 強さは必要な分だけにする.
+const blurredBackdrop = css(`&::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  backdrop-filter: blur(64px);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .2'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 64px;
+}`);
+
 // border-box は console との違い. 枠線を外側の要素の大きさの内に収め, 見えるウインドウの大きさをストアの大きさと一致させる.
+// 前面のウインドウが際立つように, 背面のウインドウは下にあるものを少し透かす.
 const frame = style({
+  position: 'relative',
+  opacity: {
+    default: 0.9,
+    isFrontmost: 1,
+  },
   display: 'flex',
   flexDirection: 'column',
   boxSizing: 'border-box',
@@ -58,7 +81,7 @@ const titleBar = style({
   cursor: 'default',
 });
 
-// 前面でないウインドウは文字を薄くする. 前面を扱うのは2枚目と前面の PR からで, それまでは常に前面として描く.
+// 前面でないウインドウは文字を薄くする.
 const titleText = style({
   gridColumnStart: 2,
   font: 'ui',
@@ -77,12 +100,20 @@ const contentArea = style({
   overflow: 'auto',
 });
 
+// iframe 内の押下はページにイベントを送らないため, ウインドウが背面のままになってしまう.
+// そのため, 背面のウインドウの iframe はポインタを受け取らず, 最初の押下はウインドウを前面に出すだけにする.
+// その他のコンテンツはすべての押下を受け取る. この指定は shadow root 内の iframe には効かない.
+const contentBehind = css('& iframe { pointer-events: none; }');
+
 export interface WindowFrameProps {
   title: string;
   isFrontmost: boolean;
   // ウインドウ全体 (枠とタイトルバーを含む) の大きさ.
   width: number;
   height: number;
+  zIndex: number;
+  // コンテンツに届く前に, ウインドウ内のどこが押されても呼ばれる.
+  onPress?: () => void;
   // 位置は view が transform で当てるので, 一番外の要素を渡す.
   rootRef?: Ref<HTMLDivElement>;
   // ドラッグを受ける要素.
@@ -97,18 +128,20 @@ export function WindowFrame({
   isFrontmost,
   width,
   height,
+  zIndex,
+  onPress,
   rootRef,
   titleBarRef,
   contentRef,
   children,
 }: WindowFrameProps) {
   return (
-    <div ref={rootRef} className={windowRoot} style={{ width, height }}>
-      <div className={frame}>
+    <div ref={rootRef} className={isFrontmost ? windowRoot : `${windowRoot} ${blurredBackdrop}`} style={{ width, height, zIndex }} onPointerDownCapture={onPress}>
+      <div className={frame({ isFrontmost })}>
         <div ref={titleBarRef} className={titleBar}>
           <span className={titleText({ isFrontmost })}>{title}</span>
         </div>
-        <div ref={contentRef} className={contentArea}>
+        <div ref={contentRef} className={isFrontmost ? contentArea : `${contentArea} ${contentBehind}`}>
           {children}
         </div>
       </div>

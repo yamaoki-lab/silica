@@ -20,7 +20,7 @@ describe('open', () => {
     const store = new WindowStore<number>(container);
     store.open(1, 'yamaoki.editor');
     expect(store.get(1)).toBeUndefined();
-    expect(store.entries()).toEqual([{ id: 1, width: DEFAULT_CONTENT_WIDTH, height: DEFAULT_CONTENT_HEIGHT }]);
+    expect(store.entries()).toEqual([{ id: 1, width: DEFAULT_CONTENT_WIDTH, height: DEFAULT_CONTENT_HEIGHT, zIndex: 1 }]);
   });
 });
 
@@ -33,7 +33,7 @@ describe('place', () => {
       width,
       height,
     });
-    expect(store.entries()).toEqual([{ id: 1, width, height }]);
+    expect(store.entries()).toEqual([{ id: 1, width, height, zIndex: 1 }]);
   });
 
   test('同じ group の2枚目は右下へずらし, 別の group はまた中央に置く', () => {
@@ -168,6 +168,41 @@ describe('move', () => {
     store.open(1, 'yamaoki.editor');
     store.move(1, { x: 100, y: 100 });
     expect(store.get(1)).toBeUndefined();
+  });
+});
+
+describe('raise', () => {
+  const zIndexes = (store: WindowStore<number>) => Object.fromEntries(store.entries().map(({ id, zIndex }) => [id, zIndex]));
+  const openThree = () => {
+    const store = new WindowStore<number>(container);
+    for (const id of [1, 2, 3]) store.open(id, 'yamaoki.editor');
+    return store;
+  };
+
+  test('新しいウインドウを最も上に置く', () => {
+    expect(zIndexes(openThree())).toEqual({ 1: 1, 2: 2, 3: 3 });
+  });
+
+  test('ウインドウを最も上へ移動し, 開いた順は維持する', () => {
+    const store = openThree();
+    store.raise(1);
+    expect(zIndexes(store)).toEqual({ 1: 3, 2: 1, 3: 2 });
+    expect(store.entries().map((entry) => entry.id)).toEqual([1, 2, 3]);
+  });
+
+  test('ウインドウを閉じても隙間を残さない', () => {
+    const store = openThree();
+    store.raise(1);
+    store.close(3);
+    expect(zIndexes(store)).toEqual({ 1: 2, 2: 1 });
+  });
+
+  test('最も上のウインドウと不明なウインドウには何もしない', () => {
+    const store = openThree();
+    const entries = store.entries();
+    store.raise(3);
+    store.raise(4);
+    expect(store.entries()).toBe(entries);
   });
 });
 
