@@ -7,6 +7,7 @@ import { type BootOptions, silicaBoot } from './boot.ts';
 import { silicaJapaneseFonts } from './japanese-fonts.ts';
 import { silicaMacros } from './macros.ts';
 import { scanEntries, silicaUnlistedPackages } from './packages.ts';
+import { sessionWasmPath } from './sessionWasm.ts';
 
 export type { BootColor, BootOptions } from './boot.ts';
 
@@ -81,7 +82,7 @@ function canAddGroup(config: UserConfig): boolean {
 }
 
 // 展開した後のセッションの wasm の大きさ. src/session/wasm.ts が読み, 読み込みの進捗の割合に使う (#13 の項目 2).
-// ここ (src/vite/ か dist/vite/) から見て同じ場所にある. wasm がまだ無い (ビルドしていない) 時は埋めない.
+// wasm がまだ無い (ビルドしていない) 時は埋めない.
 function sessionWasmSize(): number | undefined {
-  return statSync(new URL('../../src/session/session.wasm', import.meta.url), { throwIfNoEntry: false })?.size;
+  return statSync(sessionWasmPath, { throwIfNoEntry: false })?.size;
 }
