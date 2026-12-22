@@ -1,0 +1,87 @@
+// silica/vite で bootPage をビルドし, 各ファイルが送られた回数を数えながらブラウザテストに配信する.
+// 各訪問で HTTP キャッシュを共有しないよう, /boot-page/<cache>-<visit>/ ごとに独自のファイルのコピーを持つ.
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { build, type Plugin } from 'vite';
+import type {} from '@vitest/browser-playwright';
+import type { BrowserCommand } from 'vitest/node';
+import silica from '../vite/index.ts';
+
+const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml' };
+
+export async function buildBootPage(): Promise<Map<string, string | Uint8Array>> {
+  const result = await build({
+    root: fileURLToPath(new URL('./bootPage', import.meta.url)),
+    configFile: false,
+    // /boot-page/ 以下のすべてのパスで動作するよう, 相対 URL にする.
+    base: './',
+    logLevel: 'warn',
+    build: {
+      write: false,
+      assetsInlineLimit: 0,
+      rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /shared\.ts$/ }] } } },
+    },
+    plugins: [silica()],
+  });
+  if (!('output' in result)) throw new Error('bootPage のビルドが 1 つの出力を返しませんでした');
+  return new Map(result.output.map((file) => [file.fileName, file.type === 'chunk' ? file.code : file.source]));
+}
+
+export function bootPageServer(): Plugin {
+  const sent = new Map<string, Record<string, number>>();
+  let files: ReturnType<typeof buildBootPage> | undefined;
+  return {
+    name: 'boot-page-server',
+    configureServer(server) {
+      server.middlewares.use('/boot-page', async (request, response, next) => {
+        const [, visit = '', path = ''] = /^\/([^/]+)\/([^?]*)/.exec(request.url ?? '') ?? [];
+        const counts = sent.get(visit) ?? {};
+        sent.set(visit, counts);
+        if (path === 'sent') return void response.end(JSON.stringify(counts));
+        try {
+          files ??= buildBootPage();
+          const name = path === '' ? 'index.html' : path;
+          const body = (await files).get(name);
+          if (body === undefined) return void response.writeHead(404).end();
+          counts[name] = (counts[name] ?? 0) + 1;
+          const immutable = visit.startsWith('immutable') && name !== 'index.html';
+          // Vite は `Vary: Origin` を付ける. Chrome はモジュールには `Origin` を送るが `fetch` には送らないため, ファイルを再ダウンロードしてしまう.
+          response.removeHeader('Vary');
+          response.writeHead(200, {
+            'Content-Type': types[name.split('.').at(-1) ?? ''] ?? 'application/octet-stream',
+            'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store',
+          });
+          response.end(body);
+        } catch (error) {
+          next(error);
+        }
+      });
+    },
+  };
+}
+
+export type BootPageVisit = {
+  // main.ts が <html> に書き込んだ内容.
+  page: Record<string, string>;
+  // 各ファイルが送られた回数.
+  sent: Record<string, number>;
+};
+
+// 新しいウインドウでページを開く. `limitNetwork` がリクエストを横取りするため, テスト用のウインドウは HTTP キャッシュを使用しない.
+export const visitBootPage: BrowserCommand<[cache: 'immutable' | 'no-store']> = async ({ context, page }, cache): Promise<BootPageVisit> => {
+  const browser = context.browser();
+  if (browser === null) throw new Error('ウインドウを開くブラウザがありません');
+  const visitor = await browser.newContext();
+  try {
+    const url = new URL(`/boot-page/${cache}-${randomUUID()}/`, page.url()).href;
+    const visit = await visitor.newPage();
+    await visit.goto(url);
+    await visit.waitForSelector('html[data-parts]', { state: 'attached', timeout: 10_000 });
+    return {
+      page: await visit.evaluate<Record<string, string>>('({ ...document.documentElement.dataset })'),
+      sent: await (await visitor.request.get(`${url}sent`)).json(),
+    };
+  } finally {
+    await visitor.close();
+  }
+};

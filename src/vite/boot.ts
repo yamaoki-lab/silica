@@ -1,5 +1,5 @@
 // 起動画面 (#13). index.html に要素とインラインの CSS を差し込み, JS を待たずに出す.
-// 128 kbps でもページの読み込みから 128 ms 以内に出すため, index.html 全体を約 2 KB に収める.
+// 128 kbps でもページの読み込み開始から 128 ms 以内に表示するため, index.html 全体は圧縮後で約 2 KB 以内に収める必要がある.
 // 出すのは値を持たない progress だけにし, 名前やロゴはスプラッシュスクリーンに任せる. 選べるのは色だけにする.
 import type { HtmlTagDescriptor, Plugin } from 'vite';
 import { bootElementId } from '../boot/ids.ts';
