@@ -4,6 +4,7 @@ import { ActionButton, Provider } from '@react-spectrum/s2';
 import Close from '@react-spectrum/s2/icons/Close';
 import { css, style } from '@react-spectrum/s2/style' with { type: 'macro' };
 import type { ReactNode, Ref } from 'react';
+import { ResizeHandles } from './resizeHandles.tsx';
 import { usePassionStrings } from './strings.ts';
 
 // ウインドウの z-index の値は互いにのみ比較され, デスクトップ周囲のページとは比較されない.
@@ -15,16 +16,21 @@ const desktop = style({
   overflow: 'hidden',
 });
 
-export function DesktopSurface({ children }: { children?: ReactNode }) {
+// Provider が ref を受け取らないため, この要素はウインドウの親要素をビューに渡すためだけに存在する.
+const windowGroup = style({ display: 'contents' });
+
+export function DesktopSurface({ windowsRef, children }: { windowsRef?: Ref<HTMLDivElement>; children?: ReactNode }) {
   return (
     <Provider background="base" styles={desktop}>
-      {children}
+      <div ref={windowsRef} className={windowGroup}>
+        {children}
+      </div>
     </Provider>
   );
 }
 
 // 値と構成は旧 console の WindowFrame に揃える.
-// 位置と大きさを持つ要素と枠を分けるのは, 後で足すリサイズのつまみを枠の外にはみ出して置くため.
+// 位置と大きさを持つ要素と枠を分けるのは, リサイズのつまみを枠の外にはみ出して置くため.
 const windowRoot = style({
   position: 'absolute',
   top: 0,
@@ -134,6 +140,8 @@ export interface WindowFrameProps {
   rootRef?: Ref<HTMLDivElement>;
   // ドラッグを受ける要素.
   titleBarRef?: Ref<HTMLDivElement>;
+  // リサイズハンドルの親要素. これがない場合, ウインドウにハンドルはない.
+  resizeHandlesRef?: Ref<HTMLDivElement>;
   // 中身の要素. view が外側との差を測り, 枠の分を出す.
   contentRef?: Ref<HTMLDivElement>;
   children?: ReactNode;
@@ -149,6 +157,7 @@ export function WindowFrame({
   onClose,
   rootRef,
   titleBarRef,
+  resizeHandlesRef,
   contentRef,
   children,
 }: WindowFrameProps) {
@@ -170,6 +179,7 @@ export function WindowFrame({
           {children}
         </div>
       </div>
+      {resizeHandlesRef !== undefined && <ResizeHandles ref={resizeHandlesRef} />}
     </div>
   );
 }
