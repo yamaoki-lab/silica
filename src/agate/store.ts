@@ -13,6 +13,8 @@ export interface WindowEntry<Id> {
   readonly id: Id;
   readonly width: number;
   readonly height: number;
+  // 重なり順における位置. 1 が最も背面のウインドウであり, 隙間はない.
+  readonly zIndex: number;
 }
 
 type Point = { x: number; y: number };
@@ -34,8 +36,11 @@ interface Cascade {
 }
 
 export class WindowStore<Id> {
-  // 開いた順に並べて持つ. 手前に出す時は末尾へ移すだけにする (重なりは z-index で表し, DOM の順は動かさない).
+  // ウインドウが開かれた順で保持する. これは DOM の順序でもある.
+  // iframe は DOM 内で移動すると再読み込みされるため, 重なり順は別に保持する.
   readonly #windows = new Map<Id, WindowRecord>();
+  // 重なり順. 背面から前面の順.
+  #stack: Id[] = [];
   readonly #cascades = new Map<string, Cascade>();
   readonly #listeners = new Set<() => void>();
   readonly #positionListeners = new Map<Id, Set<() => void>>();
@@ -48,9 +53,11 @@ export class WindowStore<Id> {
 
   // ウインドウを一覧に追加する. group は開く位置をずらす単位で, アプリケーションの id を渡す.
   // 枠の分は描いて測るまで分からないので, ここでは置かず, view が測って place を呼ぶ.
+  // 新しいウインドウは他のウインドウの上に置かれる.
   open(id: Id, group: string): void {
     if (this.#windows.has(id)) return;
     this.#windows.set(id, { group, frame: undefined, bounds: undefined });
+    this.#stack.push(id);
     this.#changed();
   }
 
@@ -96,8 +103,16 @@ export class WindowStore<Id> {
     return bounds;
   }
 
+  // ウインドウを他のウインドウの上に移動する.
+  raise(id: Id): void {
+    if (!this.#windows.has(id) || this.#stack.at(-1) === id) return;
+    this.#stack = [...this.#stack.filter((other) => other !== id), id];
+    this.#changed();
+  }
+
   close(id: Id): void {
     if (!this.#windows.delete(id)) return;
+    this.#stack = this.#stack.filter((other) => other !== id);
     this.#positionListeners.delete(id);
     this.#changed();
   }
@@ -128,7 +143,7 @@ export class WindowStore<Id> {
     return this.#windows.get(id)?.bounds;
   }
 
-  // 開いた順の一覧. 開いた時, 置いた時, 閉じた時だけ新しい配列になる (useSyncExternalStore の getSnapshot に渡せる).
+  // 開いた順の一覧. 開いた時, 置いた時, 重なり順が変わった時, 閉じた時だけ新しい配列になる (useSyncExternalStore の getSnapshot に渡せる).
   entries(): readonly WindowEntry<Id>[] {
     return this.#entries;
   }
@@ -151,10 +166,12 @@ export class WindowStore<Id> {
   }
 
   #changed(): void {
+    const zIndexes = new Map(this.#stack.map((id, i) => [id, i + 1]));
     this.#entries = [...this.#windows].map(([id, { bounds }]) => ({
       id,
       width: bounds?.width ?? DEFAULT_CONTENT_WIDTH,
       height: bounds?.height ?? DEFAULT_CONTENT_HEIGHT,
+      zIndex: zIndexes.get(id) ?? 0,
     }));
     for (const listener of this.#listeners) listener();
   }

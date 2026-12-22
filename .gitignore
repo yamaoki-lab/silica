@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 
 # Vitest の添付ファイル (スクリーンショットの差分)
 /.vitest/
+
+# Personal Claude Code rules
+.claude/rules/personal/

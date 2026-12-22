@@ -1,4 +1,4 @@
-// パッケージの "." から出すもの. エントリ (mount と <Desktop>) と, アプリケーションとの契約の型.
+// パッケージが "." からエクスポートするもの: エントリ (mount) とアプリケーションとの契約.
 export type {
   AppContext,
   AppDeclaration,
@@ -13,4 +13,6 @@ export type {
   WindowId,
   WindowOptions,
 } from './view/app.ts';
+export { defineAppStart } from './view/app.ts';
+export type { AppStorage, ScopedStorage, StorageBackend, StorageBackends, StorageValue } from './view/appStorage.ts';
 export { mount } from './view/mount.tsx';

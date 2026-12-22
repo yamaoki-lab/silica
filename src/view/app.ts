@@ -1,8 +1,10 @@
 // アプリケーションとの契約の型. エントリ (src/index.ts) から出す.
 import type { ReactElement } from 'react';
+import type { AppStorage, StorageBackends } from './appStorage.ts';
 
 declare const windowIdBrand: unique symbol;
 declare const instanceIdBrand: unique symbol;
+declare const appStartBrand: unique symbol;
 
 // ウインドウとインスタンスの id. 中身は数だが, 型の上では別のものにし, 取り違えをビルドで止める.
 // 作れるのは silica だけで, アプリケーションは受け取った id を持ち回る.
@@ -40,12 +42,49 @@ export interface WindowOptions {
 export interface AppContext {
   readonly request: OpenRequest;
   readonly instanceId: InstanceId;
+  readonly storage: AppStorage;
   // ウインドウを開き, その id を返す. 開けなければ例外を投げる.
   openWindow(options: WindowOptions): WindowId;
+  /**
+   * ウインドウを閉じる.
+   * 閉じられない場合は例外を投げる.
+   */
+  closeWindow(id: WindowId): void;
 }
 
-// 起動関数. 戻り値は任意で, 返すもの (開く要求を受ける関数, 後始末等) は使う所ができた時に型に追加する.
-export type AppStart = (context: AppContext) => unknown;
+export interface AppHandlers {
+  /**
+   * アプリケーションの実行中に再度開かれた時に呼ばれる.
+   * アプリケーションを最前面に出さない場合は false を返す.
+   */
+  readonly open: ((request: OpenRequest) => boolean | void) | null;
+  /**
+   * 最後のウインドウが閉じた後に呼ばれる.
+   * false を返した場合にのみ, アプリケーションは実行を継続する.
+   */
+  readonly shouldTerminateAfterLastWindowClosed: (() => boolean) | null;
+  /**
+   * アプリケーションが終了する直前に呼ばれる.
+   * silica はその完了を待たない.
+   */
+  readonly cleanup: (() => void | Promise<void>) | null;
+}
+
+// silica が項目を追加した後も .d.ts 付きで配布されたアプリケーションが型チェックを通過できるよう, これらの項目はこの型に含めない.
+export type AppStart = ((context: AppContext) => unknown) & { readonly [appStartBrand]: true };
+
+type UnknownHandlerKeys<H> = H extends AppHandlers ? Exclude<keyof H, keyof AppHandlers> : never;
+type ExactHandlers<H> = H & Record<UnknownHandlerKeys<H>, never>;
+
+/**
+ * アプリケーションの起動関数をこれでラップする.
+ * すべての項目を記述し, 既定の動作にする場合は null を指定する.
+ */
+export function defineAppStart<H extends AppHandlers>(
+  start: (context: AppContext) => ExactHandlers<H> | Promise<ExactHandlers<H>>,
+): AppStart {
+  return start as AppStart;
+}
 
 // mount に渡すアプリケーション. 宣言そのものか, 宣言と組み込みの指定の組.
 // 自動起動等は mount を書く人が決めることなので, 宣言には入れない.
@@ -53,4 +92,9 @@ export type AppEntry = AppDeclaration | { readonly app: AppDeclaration; readonly
 
 export interface MountOptions {
   readonly apps: readonly AppEntry[];
+  /**
+   * アプリケーションの設定の保存先.
+   * 指定されなかったスコープは localStorage を使用する.
+   */
+  readonly storage?: Partial<StorageBackends>;
 }

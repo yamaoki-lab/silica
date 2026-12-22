@@ -4,10 +4,12 @@ import type { ReactNode } from 'react';
 import type { WindowEntry, WindowStore } from '../agate/store.ts';
 import { DesktopSurface, WindowFrame } from '../passion/window.tsx';
 import type { WindowContent } from './app.ts';
+import type { FrontWindow } from './frontWindow.ts';
 import { attachWindowDrag } from './windowDrag.ts';
 
 export interface DesktopProps<Id> {
   store: WindowStore<Id>;
+  front: FrontWindow<Id>;
   // ウインドウのタイトル. セッションのイベントで view が持つ.
   titleOf: (id: Id) => string;
   // ウインドウの中身. ない場合は空.
@@ -16,10 +18,11 @@ export interface DesktopProps<Id> {
   onReady?: () => void;
 }
 
-export function Desktop<Id>({ store, titleOf, contentOf, onReady }: DesktopProps<Id>) {
+export function Desktop<Id>({ store, front, titleOf, contentOf, onReady }: DesktopProps<Id>) {
   const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
   const getSnapshot = useCallback(() => store.entries(), [store]);
   const entries = useSyncExternalStore(subscribe, getSnapshot);
+  const frontId = useSyncExternalStore(front.subscribe, front.get);
   useEffect(() => onReady?.(), [onReady]);
   // DOM の順は開いた順のまま動かさない. 中の iframe が読み直すため.
   return (
@@ -29,6 +32,8 @@ export function Desktop<Id>({ store, titleOf, contentOf, onReady }: DesktopProps
           key={String(entry.id)}
           store={store}
           entry={entry}
+          isFrontmost={entry.id === frontId}
+          onPress={front.request}
           title={titleOf(entry.id)}
           content={contentOf?.(entry.id)}
         />
@@ -40,11 +45,13 @@ export function Desktop<Id>({ store, titleOf, contentOf, onReady }: DesktopProps
 interface DesktopWindowProps<Id> {
   store: WindowStore<Id>;
   entry: WindowEntry<Id>;
+  isFrontmost: boolean;
+  onPress: (id: Id) => void;
   title: string;
   content: WindowContent | undefined;
 }
 
-function DesktopWindow<Id>({ store, entry, title, content }: DesktopWindowProps<Id>) {
+function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, title, content }: DesktopWindowProps<Id>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const titleBarRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -115,13 +122,14 @@ function DesktopWindow<Id>({ store, entry, title, content }: DesktopWindowProps<
     return attachWindowDrag(titleBar, store, entry.id);
   }, [store, entry.id]);
 
-  // 前面は2枚目と前面の PR で扱う. それまでは1枚だけなので常に前面.
   return (
     <WindowFrame
       title={title}
-      isFrontmost
+      isFrontmost={isFrontmost}
       width={entry.width}
       height={entry.height}
+      zIndex={entry.zIndex}
+      onPress={() => onPress(entry.id)}
       rootRef={rootRef}
       titleBarRef={titleBarRef}
       contentRef={contentRef}

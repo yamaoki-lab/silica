@@ -1,7 +1,7 @@
 // S2 スタイルマクロを使用するため, silica と同様に TS ソースとして配布されるパッケージ (`silica({ packages })`).
 // 1 回のビルドですべてのマクロが展開されるよう, 製品自身のソースと同じ変換処理を通す.
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import type { Plugin, Rolldown, UserConfig } from 'vite';
 
@@ -51,9 +51,7 @@ function toPattern(root: string, path: string): string {
 
 // Vite はエントリを glob パターンとして読み取り, パターンに含まれていない限り node_modules をスキップするため, ルートから node_modules を経由するパスにする.
 function exportedFiles(name: string, root: string): string[] {
-  // `exports` によって import.meta.resolve から package.json が隠されることがあるため, Node.js が探索するディレクトリから探す.
-  const directories = createRequire(join(root, 'package.json')).resolve.paths(name) ?? [];
-  const directory = directories.map((path) => join(path, name)).find((path) => existsSync(join(path, 'package.json')));
+  const directory = installedDirectory(name, join(root, 'package.json'));
   if (directory === undefined) {
     throw new Error(`silica({ packages }) に指定されたパッケージ "${name}" は ${root} にインストールされていません`);
   }
@@ -61,6 +59,12 @@ function exportedFiles(name: string, root: string): string[] {
   return targetsOf(json.exports ?? json.module ?? json.main ?? './index.js')
     .filter((target) => !/\.d\.[cm]?ts$/.test(target))
     .map((target) => toPattern(root, join(directory, target.replaceAll('*', '**/*'))));
+}
+
+// `exports` によって import.meta.resolve から package.json が隠されることがあるため, Node.js が探索するディレクトリから探す.
+function installedDirectory(name: string, importer: string): string | undefined {
+  const directories = createRequire(importer).resolve.paths(name) ?? [];
+  return directories.map((path) => join(path, name)).find((path) => existsSync(join(path, 'package.json')));
 }
 
 // サブパスや条件にかかわらず, `exports` フィールド内のすべてのファイル.
@@ -76,7 +80,10 @@ export function silicaUnlistedPackages(packages: readonly string[]): Plugin {
   // 開発サーバは, 指定されていないパッケージを Vite のプラグインが処理する前にバンドルする.
   const optimizerPlugin: Rolldown.Plugin = {
     name: 'silica:unlisted-packages',
-    resolveId,
+    resolveId(source, importer) {
+      resolveId(source, importer);
+      if (importer !== undefined && isMissingImport(source, importer, packages)) return { id: source, external: true };
+    },
   };
   return {
     name: 'silica:unlisted-packages',
@@ -86,6 +93,16 @@ export function silicaUnlistedPackages(packages: readonly string[]): Plugin {
     },
     resolveId,
   };
+}
+
+// スキャンは, テストヘルパーのように製品が使用しないものも含め, 指定されたパッケージがエクスポートするすべてのファイルを読み取る.
+// Vite はインポートを 1 つでも解決できないと事前バンドル全体を諦めてしまうため, インストールされていないパッケージのインポートは除外する.
+// 製品が実際にそのようなファイルを使用している場合は, Vite がそのファイルを配信する際に不足しているパッケージを報告する.
+function isMissingImport(source: string, importer: string, packages: readonly string[]): boolean {
+  const owner = packageNameOf(importer);
+  if (owner === undefined || !packages.includes(owner) || isBuiltin(source)) return false;
+  const name = /^(?:@[^/:]+\/)?[^./:@#][^/:]*(?=\/|$)/.exec(source)?.[0];
+  return name !== undefined && installedDirectory(name, importer) === undefined;
 }
 
 export function rejectMacroImport(source: string, importer: string | undefined, packages: readonly string[]): void {

@@ -1,6 +1,6 @@
 {
   "name": "silica",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Web の画面のフレームワーク. ウインドウの管理, メニュー, 見た目を持ち, アプリケーションを差し込んで使う",
   "license": "MIT",
   "repository": {
@@ -63,7 +63,7 @@
     "check:pack": "node scripts/check-pack.ts",
     "check:dev": "node scripts/check-dev.ts",
     "dev": "pnpm gen && pnpm build:wasm && pnpm build:vite && pnpm --filter silica-example dev",
-    "build:ts": "tsc -p tsconfig.build.json && pnpm build:vite",
+    "build:ts": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && pnpm build:vite",
     "build": "pnpm gen && pnpm build:wasm && pnpm build:ts",
     "prepack": "pnpm gen && pnpm build:wasm --licenses && pnpm build:ts",
     "typecheck": "pnpm gen && tsc -b",

@@ -5,12 +5,15 @@ import { bootElementId } from '../boot/ids.ts';
 import { loadSession } from '../session/index.ts';
 import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
 import type { MountOptions, WindowContent, WindowId } from './app.ts';
+import { createAppStorage } from './appStorage.ts';
 import { Desktop } from './Desktop.tsx';
-import { claimPage, followSession, launch, toApplications, toLaunchEntries } from './launch.ts';
+import { followFrontWindow } from './frontWindow.ts';
+import { createLauncher } from './instanceLifecycle.ts';
+import { claimPage, followSession, toApplications, toLaunchEntries } from './launch.ts';
 
 // デスクトップが出たら解決する. 自動起動したアプリケーションは待たない.
 // silica 自体を起動できない場合 (wasm を読み込めない場合, 2 回目の `mount`, 不正または重複したアプリケーション ID, あるいは初回のレンダリング中のエラー) にのみ拒否する.
-export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<void> {
+export async function mount(el: HTMLElement, { apps, storage }: MountOptions): Promise<void> {
   claimPage();
   const view = el.ownerDocument.defaultView;
   if (view === null) throw new Error('mount に渡した要素が, ウインドウに表示される文書の中に無い');
@@ -25,6 +28,8 @@ export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<vo
   const titles = new Map<WindowId, string>();
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
+  const front = followFrontWindow(session, store);
+  const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage));
 
   await new Promise<void>((resolve, reject) => {
     let ready = false;
@@ -39,6 +44,7 @@ export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<vo
     createRoot(el, { onUncaughtError, onCaughtError }).render(
       <Desktop
         store={store}
+        front={front}
         titleOf={(id) => titles.get(id) ?? ''}
         contentOf={(id) => contents.get(id)}
         onReady={onReady}
@@ -48,6 +54,6 @@ export async function mount(el: HTMLElement, { apps }: MountOptions): Promise<vo
   // デスクトップが描けたので, 起動画面を消す. スプラッシュスクリーンを入れるまでは, この画面をここまで出しておく.
   el.ownerDocument.getElementById(bootElementId)?.remove();
   for (const { app, autostart } of entries) {
-    if (autostart) void launch(session, app, contents);
+    if (autostart) void launch(app);
   }
 }
