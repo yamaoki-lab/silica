@@ -62,10 +62,13 @@ const topmost = () => [...roots].sort(([, a], [, b]) => Number(b.style.zIndex) -
 
 // コンテンツの左下隅, またはタイトルバーの左端を押す.
 // 各ウインドウは前のウインドウより少し右下で開くため, この隅が覆われることはない.
+// タイトルバーの左端には閉じるボタンがあるため, タイトルバーはそのすぐ右を押す.
 async function press(title: string, part: 'content' | 'title bar') {
-  const rect = roots.get(title)!.getBoundingClientRect();
+  const root = roots.get(title)!;
+  const rect = root.getBoundingClientRect();
+  const x = part === 'content' ? rect.left + 12 : root.querySelector('button')!.getBoundingClientRect().right + 12;
   const y = part === 'content' ? rect.bottom - 12 : rect.top + 12;
-  await commands.mouse([{ type: 'move', x: rect.left + 12, y }, { type: 'down' }, { type: 'up' }]);
+  await commands.mouse([{ type: 'move', x, y }, { type: 'down' }, { type: 'up' }]);
 }
 
 beforeEach(() => {
@@ -96,7 +99,7 @@ test('前面のウインドウだけが前面として描画される', async ()
   const look = (title: string) => {
     const root = roots.get(title)!;
     return {
-      title: getComputedStyle(root.querySelector('span')!).color,
+      title: getComputedStyle([...root.querySelectorAll('span')].find((span) => span.textContent === title)!).color,
       opacity: getComputedStyle(root.firstElementChild!).opacity,
       backdrop: getComputedStyle(root, '::before').backdropFilter,
     };

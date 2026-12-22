@@ -14,11 +14,13 @@ export interface DesktopProps<Id> {
   titleOf: (id: Id) => string;
   // ウインドウの中身. ない場合は空.
   contentOf?: (id: Id) => WindowContent | undefined;
+  // 閉じるボタンが押されたときにウインドウを閉じるよう要求する. これがない場合, ウインドウには閉じるボタンがない.
+  onClose?: (id: Id) => void;
   // 初めて描いた時に呼ぶ. mount はこれでデスクトップが出たことを知る.
   onReady?: () => void;
 }
 
-export function Desktop<Id>({ store, front, titleOf, contentOf, onReady }: DesktopProps<Id>) {
+export function Desktop<Id>({ store, front, titleOf, contentOf, onClose, onReady }: DesktopProps<Id>) {
   const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
   const getSnapshot = useCallback(() => store.entries(), [store]);
   const entries = useSyncExternalStore(subscribe, getSnapshot);
@@ -34,6 +36,7 @@ export function Desktop<Id>({ store, front, titleOf, contentOf, onReady }: Deskt
           entry={entry}
           isFrontmost={entry.id === frontId}
           onPress={front.request}
+          onClose={onClose}
           title={titleOf(entry.id)}
           content={contentOf?.(entry.id)}
         />
@@ -47,11 +50,12 @@ interface DesktopWindowProps<Id> {
   entry: WindowEntry<Id>;
   isFrontmost: boolean;
   onPress: (id: Id) => void;
+  onClose: ((id: Id) => void) | undefined;
   title: string;
   content: WindowContent | undefined;
 }
 
-function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, title, content }: DesktopWindowProps<Id>) {
+function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, onClose, title, content }: DesktopWindowProps<Id>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const titleBarRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -130,6 +134,7 @@ function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, title, content 
       height={entry.height}
       zIndex={entry.zIndex}
       onPress={() => onPress(entry.id)}
+      onClose={onClose === undefined ? undefined : () => onClose(entry.id)}
       rootRef={rootRef}
       titleBarRef={titleBarRef}
       contentRef={contentRef}

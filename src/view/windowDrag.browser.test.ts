@@ -16,7 +16,7 @@ let title: Element;
 
 beforeAll(async () => {
   titleBar = await openTestWindow('タイトル');
-  title = titleBar.firstElementChild!;
+  title = [...titleBar.children].find((child) => child.textContent === 'タイトル')!;
 });
 
 const centerOf = (element: Element) => {
