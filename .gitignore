@@ -162,3 +162,6 @@ vite.config.ts.timestamp-*
 
 # Personal Claude Code rules
 .claude/rules/personal/
+
+# API ドキュメント (pnpm --filter silica-api-docs build)
+/example/public/api/

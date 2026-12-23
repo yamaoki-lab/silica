@@ -1,6 +1,7 @@
 // サブパス silica/vite から出す, 使う側の Vite の設定に足すプラグイン. `plugins: [silica(), react()]` と書く.
 // 使う側のビルドの時に Node が直に読むので, ここだけは JS にビルドして配る (pnpm build:vite).
 // Node は node_modules の中の .ts の型を取り除かず, Vite の既定の設定の読み方ではそこで止まるため.
+// @module silica/vite
 import { statSync } from 'node:fs';
 import type { Plugin, UserConfig } from 'vite';
 import { type BootOptions, silicaBoot } from './boot.ts';

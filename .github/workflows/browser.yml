@@ -43,6 +43,7 @@ jobs:
           key: session-wasm-${{ hashFiles('session/**', 'proto/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/build-wasm.ts', 'pnpm-lock.yaml') }}
       - if: steps.wasm.outputs.cache-hit != 'true'
         run: rustup toolchain install && pnpm build:wasm
+      - run: pnpm --filter silica-api-docs build
       # ブラウザは Playwright のバージョンごとにキャッシュする.
       - id: playwright
         run: echo "version=$(pnpm exec playwright --version)" >> "$GITHUB_OUTPUT"

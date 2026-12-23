@@ -9,6 +9,8 @@ export default defineConfig({
     silica({ boot: { icon: { src: './icon.svg', height: 46 } }, splash: './src/splash.ts' }),
     react(),
   ],
+  // 公開ページには他のパッケージのコードが含まれる.
+  build: { license: { fileName: 'licenses.json' } },
   server: {
     // 同じネットワークの他の端末からも見られるよう, 全てのアドレスで待ち受ける.
     host: true,

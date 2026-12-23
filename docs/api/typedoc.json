@@ -1,0 +1,30 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "name": "silica",
+  "lang": "ja",
+  "entryPoints": ["../../src/index.ts", "../../src/vite/index.ts"],
+  "readme": "../../README.md",
+  "tsconfig": "tsconfig.json",
+  // silica のコメントの大半は行コメントである.
+  "commentStyle": "all",
+  "intentionallyNotExported": ["AppHandlers", "ExactHandlers", "Storable"],
+  // 型が DOM から継承するメンバは含めない.
+  "excludeExternals": true,
+  "treatWarningsAsErrors": true,
+  "displayBasePath": "../..",
+  "basePath": "../..",
+  "disableGit": true,
+  "gitRevision": "main",
+  "sourceLinkTemplate": "https://github.com/yamaoki-lab/silica/blob/{gitRevision}/{path}#L{line}",
+  "customCss": "custom.css",
+  // 人向けの HTML と, 他のツール向けの Markdown.
+  "outputs": [
+    { "name": "html", "path": "../../example/public/api" },
+    { "name": "markdown", "path": "../../example/public/api/md" }
+  ],
+  // For Markdown.
+  "mergeReadme": true,
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true
+}

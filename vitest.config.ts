@@ -186,9 +186,11 @@ export default defineConfig({
       {
         // アプリケーションが使うものと同じプラグインを使い, 実際の利用時と同じ状態で silica をテストできるようにする (S2 マクロ, セッションの wasm のサイズ, 起動画面).
         plugins: [silica(), bootPageServer()],
+        // docs/api が生成したページ (それらを表示するアプリケーションのテスト用).
+        publicDir: 'example/public',
         test: {
           name: 'browser',
-          include: ['src/**/*.browser.test.ts', 'src/**/*.browser.test.tsx'],
+          include: ['src/**/*.browser.test.ts', 'src/**/*.browser.test.tsx', 'example/src/**/*.browser.test.ts'],
           setupFiles: ['./src/testdata/setup.ts'],
           browser: {
             enabled: true,
