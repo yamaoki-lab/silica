@@ -84,6 +84,49 @@ test('タイトルからのドラッグでウインドウが動く', async () =>
   expect(position()).toEqual({ x: before.x + Math.round(moved.x), y: before.y + Math.round(moved.y) });
 });
 
+// ウインドウに iframe を置くのはこのテストだけである: 下にある, キャプチャを奪うテストはコンテンツ上でボタンを離すため,
+// そこに iframe があると, WebKit は次のクリックを配信しない.
+test('最初の移動がすでにウインドウ内の iframe 上にあるマウスに, ボタンが離されるまでウインドウが追従する', async () => {
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText = `position: absolute; top: ${titleBar.offsetHeight}px; left: 0; width: 100%; height: 100%; border: 0;`;
+  titleBar.parentElement!.append(iframe);
+  try {
+    const before = position();
+    const { x, y } = centerOf(title);
+    expect(document.elementFromPoint(x + 20, y + 60)).toBe(iframe);
+    await commands.mouse([{ type: 'move', x, y }, { type: 'down' }, { type: 'move', x: x + 20, y: y + 60 }, { type: 'up' }]);
+    await nextFrame();
+    const moved = position();
+    // WebKit はマウスを画面の整数ピクセル単位で動かすため, 移動量がわずかにずれることがある.
+    expect(Math.abs(moved.x - before.x - 20)).toBeLessThanOrEqual(1);
+    expect(Math.abs(moved.y - before.y - 60)).toBeLessThanOrEqual(1);
+    await commands.mouse([{ type: 'move', x, y }]);
+    await nextFrame();
+    expect(position()).toEqual(moved);
+  } finally {
+    iframe.remove();
+  }
+});
+
+test('タイトルバーをドラッグしてもテキストは選択されず, 選択済みのテキストもドラッグされない', async () => {
+  const selections: Event[] = [];
+  const onSelect = (event: Event) => selections.push(event);
+  document.addEventListener('selectstart', onSelect);
+  // ここで選択済みのテキストのドラッグを開始するのは Firefox だけであり, テキストが選択されている場合のみなので, 代わりにイベントを送る.
+  const canDragText = () => document.body.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+  const { x, y } = centerOf(title);
+  try {
+    await commands.mouse([{ type: 'move', x, y }, { type: 'down' }, { type: 'move', x: x + 20, y: y + 10, steps: 5 }]);
+    expect(canDragText()).toBe(false);
+  } finally {
+    await commands.mouse([{ type: 'up' }]);
+    document.removeEventListener('selectstart', onSelect);
+  }
+  // WebKit は押下時に選択を開始するが, 他のブラウザは開始しない.
+  expect(selections.filter((event) => !event.defaultPrevented)).toEqual([]);
+  expect(canDragText()).toBe(true);
+});
+
 // ペンと指は Chrome DevTools Protocol で送るため, Chromium でのみ試す (#45).
 // 筆圧と傾きがページに届き, マウスと同様にウインドウがポインタに追従することを確かめる.
 for (const type of ['pen', 'touch'] as const) {

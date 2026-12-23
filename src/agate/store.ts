@@ -1,7 +1,15 @@
 // ウインドウの矩形 (位置と大きさ) を持つ小さなストア. ウインドウがあるか, タイトル, 所有者はセッションが持ち,
 // view が id で突き合わせて描く. 毎フレーム変わる位置はここだけに持ち, ドラッグの間もセッションには送らない.
-import { computeCenteredPosition, computeFittedSize, computeMovedPosition, computeNextOpenPosition } from './geometry.ts';
-import type { Bounds, ContainerSize, FrameExtent } from './types.ts';
+import {
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  computeCenteredPosition,
+  computeFittedSize,
+  computeMovedPosition,
+  computeNextOpenPosition,
+} from './geometry.ts';
+import { type WindowSize, computeLimitedResize } from './resize.ts';
+import type { Bounds, ContainerSize, FrameExtent, ResizeEdge } from './types.ts';
 
 // 希望サイズの無いウインドウの, 中身の大きさ. 希望サイズ (#4) が入れば, ほとんどのウインドウはそちらで決まる.
 export const DEFAULT_CONTENT_WIDTH = 480;
@@ -22,6 +30,8 @@ type Point = { x: number; y: number };
 interface WindowRecord {
   // 開く位置をずらす単位. 置く時に使う.
   readonly group: string;
+  // ユーザがウインドウをリサイズできる最小の大きさ.
+  readonly minSize: WindowSize;
   // 中身の周りに付くもの (枠とタイトルバー) の大きさ. 見た目が決めるので, view が描いて測り place で渡す.
   frame: FrameExtent | undefined;
   // 置くまでは無い.
@@ -54,9 +64,10 @@ export class WindowStore<Id> {
   // ウインドウを一覧に追加する. group は開く位置をずらす単位で, アプリケーションの id を渡す.
   // 枠の分は描いて測るまで分からないので, ここでは置かず, view が測って place を呼ぶ.
   // 新しいウインドウは他のウインドウの上に置かれる.
-  open(id: Id, group: string): void {
+  // minSize はユーザがウインドウをリサイズできる最小の大きさ.
+  open(id: Id, group: string, minSize: WindowSize = { width: MIN_WINDOW_WIDTH, height: MIN_WINDOW_HEIGHT }): void {
     if (this.#windows.has(id)) return;
-    this.#windows.set(id, { group, frame: undefined, bounds: undefined });
+    this.#windows.set(id, { group, minSize, frame: undefined, bounds: undefined });
     this.#stack.push(id);
     this.#changed();
   }
@@ -129,6 +140,19 @@ export class WindowStore<Id> {
     this.#positionChanged(id);
   }
 
+  // 辺や角を使ってウインドウをリサイズするすべての操作はここを通る.
+  // ドラッグ開始時の位置と大きさ, およびそれ以降の総移動量を受け取り, 制限を適用する. ウインドウが配置される前は何もしない.
+  resize(id: Id, start: Bounds, edge: ResizeEdge, delta: Point): void {
+    const record = this.#windows.get(id);
+    const bounds = record?.bounds;
+    if (record === undefined || bounds === undefined) return;
+    const next = computeLimitedResize(start, edge, delta, record.minSize, this.#container);
+    record.bounds = next;
+    // ビューは大きさを React 経由で, 位置を直接適用する. どちらも同じフレームで画面に反映される.
+    if (next.width !== bounds.width || next.height !== bounds.height) this.#changed();
+    if (next.x !== bounds.x || next.y !== bounds.y) this.#positionChanged(id);
+  }
+
   // 領域の大きさを変える. 縮んだ時の置き直しは後で追加する.
   // 領域が大きさを持たない間に測ったウインドウは, ここで置く.
   setContainer(container: ContainerSize): void {
@@ -143,7 +167,7 @@ export class WindowStore<Id> {
     return this.#windows.get(id)?.bounds;
   }
 
-  // 開いた順の一覧. 開いた時, 置いた時, 重なり順が変わった時, 閉じた時だけ新しい配列になる (useSyncExternalStore の getSnapshot に渡せる).
+  // ウインドウが開かれた順の一覧. ウインドウが開かれた, 配置された, リサイズされた, もしくは閉じられたとき, または重なり順が変わったときだけ新しい配列になる (useSyncExternalStore の getSnapshot に渡せる).
   entries(): readonly WindowEntry<Id>[] {
     return this.#entries;
   }

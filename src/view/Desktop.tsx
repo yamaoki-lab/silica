@@ -6,6 +6,7 @@ import { DesktopSurface, WindowFrame } from '../passion/window.tsx';
 import type { WindowContent } from './app.ts';
 import type { FrontWindow } from './frontWindow.ts';
 import { attachWindowDrag } from './windowDrag.ts';
+import { attachTouchResize, attachWindowResize } from './windowResize.ts';
 
 export interface DesktopProps<Id> {
   store: WindowStore<Id>;
@@ -25,10 +26,12 @@ export function Desktop<Id>({ store, front, titleOf, contentOf, onClose, onReady
   const getSnapshot = useCallback(() => store.entries(), [store]);
   const entries = useSyncExternalStore(subscribe, getSnapshot);
   const frontId = useSyncExternalStore(front.subscribe, front.get);
+  const windowsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => (windowsRef.current === null ? undefined : attachTouchResize(windowsRef.current)), []);
   useEffect(() => onReady?.(), [onReady]);
   // DOM の順は開いた順のまま動かさない. 中の iframe が読み直すため.
   return (
-    <DesktopSurface>
+    <DesktopSurface windowsRef={windowsRef}>
       {entries.map((entry) => (
         <DesktopWindow
           key={String(entry.id)}
@@ -58,6 +61,7 @@ interface DesktopWindowProps<Id> {
 function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, onClose, title, content }: DesktopWindowProps<Id>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const titleBarRef = useRef<HTMLDivElement>(null);
+  const resizeHandlesRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   // 描いた後, 画面に出る前に位置を当て, 以後は位置の購読から書く. React には transform を書かせない.
@@ -126,6 +130,12 @@ function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, onClose, title,
     return attachWindowDrag(titleBar, store, entry.id);
   }, [store, entry.id]);
 
+  useEffect(() => {
+    const handles = resizeHandlesRef.current;
+    if (handles === null) return;
+    return attachWindowResize(handles, store, entry.id);
+  }, [store, entry.id]);
+
   return (
     <WindowFrame
       title={title}
@@ -137,6 +147,7 @@ function DesktopWindow<Id>({ store, entry, isFrontmost, onPress, onClose, title,
       onClose={onClose === undefined ? undefined : () => onClose(entry.id)}
       rootRef={rootRef}
       titleBarRef={titleBarRef}
+      resizeHandlesRef={resizeHandlesRef}
       contentRef={contentRef}
     >
       {content !== undefined && typeof content !== 'function' && <ContentBoundary>{content}</ContentBoundary>}
