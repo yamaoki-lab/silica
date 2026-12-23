@@ -47,6 +47,8 @@ export async function mount(el: HTMLElement, { apps, storage }: MountOptions): P
         front={front}
         titleOf={(id) => titles.get(id) ?? ''}
         contentOf={(id) => contents.get(id)}
+        // セッションが拒否した場合, 何もする必要はない: ウインドウは開いたままになる.
+        onClose={(id) => session.send({ body: { $case: 'closeWindow', value: { windowId: id } } })}
         onReady={onReady}
       />,
     );

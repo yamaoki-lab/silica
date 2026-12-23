@@ -1,8 +1,10 @@
 // デスクトップとウインドウの見た目. S2 を読むのは passion だけにし, view は S2 を直接使わない.
 // 見た目を S2 から差し替える時に, passion の中だけを替えれば済むようにするため. props にも S2 の型を出さない.
-import { Provider } from '@react-spectrum/s2';
+import { ActionButton, Provider } from '@react-spectrum/s2';
+import Close from '@react-spectrum/s2/icons/Close';
 import { css, style } from '@react-spectrum/s2/style' with { type: 'macro' };
 import type { ReactNode, Ref } from 'react';
+import { usePassionStrings } from './strings.ts';
 
 // ウインドウの z-index の値は互いにのみ比較され, デスクトップ周囲のページとは比較されない.
 const desktop = style({
@@ -69,16 +71,28 @@ const frame = style({
 // 左右の列は閉じるボタンと他のボタンの場所. 両端を同じ 1fr にして, タイトルをウインドウの中央に置く.
 // タイトルの文字は, OS のウインドウと同じく選べないようにする.
 // 中身では指で普通にスクロールできるよう, touch-action はタイトルバーだけに付ける.
+// 旧コンソールよりパディングを小さくし, 代わりにボタンを大きくしている (サイズ S).
+// ボタンはタイトルのテキストより背が高いため, ボタンがタイトルバーの高さを決め, その周囲の余白は上下左右で同じになる.
 const titleBar = style({
   display: 'grid',
   gridTemplateColumns: '1fr minmax(0, auto) 1fr',
   alignItems: 'center',
   gap: 8,
-  padding: 4,
+  padding: 2,
   backgroundColor: 'layer-2',
   userSelect: 'none',
   touchAction: 'none',
   cursor: 'default',
+});
+
+// 旧コンソールと同様に, 最前面でないウインドウのボタンは薄く表示する.
+const closeButtonArea = style({
+  gridColumnStart: 1,
+  justifySelf: 'start',
+  opacity: {
+    default: 0.5,
+    isFrontmost: 1,
+  },
 });
 
 // 前面でないウインドウは文字を薄くする.
@@ -114,6 +128,8 @@ export interface WindowFrameProps {
   zIndex: number;
   // コンテンツに届く前に, ウインドウ内のどこが押されても呼ばれる.
   onPress?: () => void;
+  // 閉じるボタンが押されたときに呼ばれる. これがない場合, ウインドウには閉じるボタンがない.
+  onClose?: () => void;
   // 位置は view が transform で当てるので, 一番外の要素を渡す.
   rootRef?: Ref<HTMLDivElement>;
   // ドラッグを受ける要素.
@@ -130,15 +146,24 @@ export function WindowFrame({
   height,
   zIndex,
   onPress,
+  onClose,
   rootRef,
   titleBarRef,
   contentRef,
   children,
 }: WindowFrameProps) {
+  const strings = usePassionStrings();
   return (
     <div ref={rootRef} className={isFrontmost ? windowRoot : `${windowRoot} ${blurredBackdrop}`} style={{ width, height, zIndex }} onPointerDownCapture={onPress}>
       <div className={frame({ isFrontmost })}>
         <div ref={titleBarRef} className={titleBar}>
+          {onClose !== undefined && (
+            <div className={closeButtonArea({ isFrontmost })}>
+              <ActionButton size="S" isQuiet aria-label={strings.format('close')} onPress={onClose}>
+                <Close />
+              </ActionButton>
+            </div>
+          )}
           <span className={titleText({ isFrontmost })}>{title}</span>
         </div>
         <div ref={contentRef} className={isFrontmost ? contentArea : `${contentArea} ${contentBehind}`}>

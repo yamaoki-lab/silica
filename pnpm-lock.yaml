@@ -169,6 +169,9 @@ importers:
       '@bufbuild/protobuf':
         specifier: 2.16.0
         version: 2.16.0
+      '@internationalized/string':
+        specifier: ^3.2.10
+        version: 3.2.10
       unplugin-parcel-macros:
         specifier: 0.2.0
         version: 0.2.0(@swc/helpers@0.5.23)
