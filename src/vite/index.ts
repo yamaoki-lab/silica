@@ -15,6 +15,9 @@ export type { BootColor, BootIcon, BootOptions } from './boot.ts';
 export interface SilicaOptions {
   // 起動画面 (#13).
   readonly boot?: BootOptions;
+  // 起動画面を置き換えるスプラッシュ画面のモジュール (製品のルートからのパス).
+  // デフォルトエクスポートは `silica` の `Splash` を実装する Web コンポーネントである.
+  readonly splash?: string;
   // S2 スタイルマクロを使用し, TS ソースとして配布されるパッケージの名前.
   // 開発サーバはそれらがインポートするモジュールを事前バンドルする.
   // ある依存関係で問題が起きた場合は, `'<package> > <dependency>'` の形式で `optimizeDeps.include` に追加するか, `optimizeDeps.exclude` で除外する.
@@ -35,7 +38,7 @@ export default function silica(options: SilicaOptions = {}): Plugin[] {
     silicaJapaneseFonts(),
     silicaConfig(packages),
     ...silicaBoot(options.boot),
-    silicaBootLoader(),
+    silicaBootLoader(options.splash),
   ];
 }
 
