@@ -178,6 +178,7 @@ export function createLauncher(
             throw new Error(`セッションがウインドウ ${windowId} を閉じませんでした (${response.body?.$case ?? 'レスポンスが空'})`);
           }
         },
+        bringWindowToFront: (windowId) => sendDone({ body: { $case: 'bringWindowToFront', value: { windowId } } }),
       });
       instance.handlers = normalizeAppHandlers(handlers, app.id);
     } catch (error) {
