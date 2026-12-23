@@ -121,6 +121,7 @@ export default defineAppStart(({ openWindow }) => {
 - `session/`: セッション (Rust). アプリケーションとウインドウの状態のうち, OS から見えない側を持つ. ページへは wasm で渡す. テストのシナリオは `session/testdata/scenarios/` にあり, cargo test と pnpm test の両方で流す
 - `proto/`: ページやシェルとセッションの間で受け渡すメッセージ
 - `example/`: silica を組み込む製品のサンプル
+- `docs/api/`: 型とコメントから API ドキュメントを生成する TypeDoc の設定. サンプルがそれを表示するため, サンプルの `dev` と `build` が先にこれを生成する.
 
 レイヤの依存の向きは `view → agate`, `view → passion`, `view → session` だけで, lint で縛っています. 付属のアプリケーションも, 外のアプリケーションと同じく公開のエントリ (`src/index.ts`) だけを使います. `src/vite/` は Node で動くので, ページで動く層を使いません.
 

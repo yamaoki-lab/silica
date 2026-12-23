@@ -1,6 +1,7 @@
 packages:
   - example
   - example/apps/*
+  - docs/api
 
 allowBuilds:
   # 入れた OS に合う buf の実行ファイルを選んで繋ぐだけ (取りには行かない).

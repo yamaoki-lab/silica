@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.src.json",
+  "compilerOptions": { "types": ["node"], "typeRoots": ["../../node_modules/@types"] },
+  "include": ["../../src"],
+  "exclude": ["../../src/**/*.test.ts", "../../src/**/*.test.tsx", "../../src/**/testdata"]
+}
