@@ -31,6 +31,8 @@ describe('silicaBootLoader', () => {
   });
 
   test('ファイルが届く前に起動画面を表示するため, index.html を小さく保つ', () => {
-    expect(gzipSync(html).length).toBeLessThan(2048);
+    // これだけの量を受信すればブラウザはバーを描画できる.
+    expect(gzipSync(html.slice(0, html.indexOf('<div role="alert"'))).length).toBeLessThan(1024);
+    expect(gzipSync(html).length).toBeLessThan(2560);
   });
 });

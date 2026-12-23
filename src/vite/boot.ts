@@ -1,5 +1,7 @@
 // 起動画面 (#13). index.html に要素とインラインの CSS を差し込み, JS を待たずに出す.
-// 128 kbps でもページの読み込み開始から 128 ms 以内に表示するため, index.html 全体は圧縮後で約 2 KB 以内に収める必要がある.
+// バーは 128 kbps で 128 ms 以内に表示されるべきであり, 圧縮後で約 2 KB に相当する.
+// Chrome はページを受信しながら描画するため, 失敗時の部品はバーの後に配置する. WebKit は index.html のほぼ全体の受信を待つ.
+import { readFileSync } from 'node:fs';
 import { color as s2Color } from '@react-spectrum/s2/style';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
 import { bootElementId } from '../boot/ids.ts';
@@ -53,12 +55,22 @@ export function bootElement(options: BootOptions): HtmlTagDescriptor {
     tag: 'div',
     attrs: { id: bootElementId },
     // 子を要素の記述で渡すと Vite が字下げを入れるので, 1行の HTML で渡す.
-    children: `${head === '' ? '' : `<div class="head">${head}</div>`}<p role="progressbar" aria-label="読み込み中"><i></i></p>`,
+    children: `${head === '' ? '' : `<div class="head">${head}</div>`}<p role="progressbar" aria-label="読み込み中"><i></i></p>${failureHtml}`,
     injectTo: 'body-prepend',
   };
 }
 
-// サイズと色は S2 の ProgressBar (size M) に合わせている.
+// src/boot/screen.ts の `bootScreen` がこれを表示し, 理由を <pre> に書き込む.
+const failureHtml = [
+  '<div role="alert" hidden>読み込めませんでした',
+  '<button class="accent" onclick="location.reload()">再読み込み</button>',
+  '<button onclick="nextSibling.showModal()">エラーの内容を表示</button>',
+  `<dialog aria-label="エラーの内容">読み込めませんでした<pre tabindex="0">silica ${silicaVersion()}</pre>`,
+  '<form method="dialog"><button autofocus>閉じる</button><button class="accent" onclick="location.reload()">再読み込み</button></form>',
+  '</dialog></div>',
+].join('');
+
+// サイズと色は S2 の ProgressBar (size M), Meter (negative), Button, および Dialog に合わせている.
 export function bootStyles({ icon, scheme = 'auto', background, accent }: BootOptions): HtmlTagDescriptor[] {
   const fill = accent === undefined ? undefined : cssColor(accent);
   const screen = [
@@ -78,12 +90,29 @@ export function bootStyles({ icon, scheme = 'auto', background, accent }: BootOp
   if (icon !== undefined) {
     screen.push(`img{height:${iconHeight(icon)}px;max-width:calc(100vw - 32px);object-fit:contain;opacity:0;transition:opacity .2s}`);
   }
+  const failure = [
+    // 値のないバーは幅全体が赤くなる.
+    `&[data-failed] p i{width:calc(var(--value,1)*100%);animation:none;background:${s2('negative-800', 'negative-900')}}`,
+    '[role=alert]:not([hidden]){position:absolute;inset:calc(50% + 24px) 0 auto;display:grid;justify-items:center;gap:12px}',
+    `button{min-height:32px;padding:0 14px;border:0;border-radius:16px;font:inherit;font-weight:700;color:inherit;background:${s2('gray-100')}}`,
+    `.accent{color:${s2Color('white')};background:${fill ?? s2('accent-900', 'accent-700')}}`,
+    [
+      'dialog[open]{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;margin:auto',
+      'max-width:min(640px,100vw - 16px);max-height:calc(100dvh - 16px);padding:16px;border:0;border-radius:16px',
+      `color:inherit;background:${s2('gray-25', 'gray-75')}}`,
+    ].join(';'),
+    `::backdrop{background:${s2Color('transparent-black-500')}}`,
+    // スクリーンショットでテキスト全体が見えるようにする. 画面より長いテキストのみがスクロールし, ボタンはその位置にとどまる.
+    `pre{margin:0;overflow:auto;font:12px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:${s2('gray-700')}}`,
+    'form{display:flex;justify-content:end;gap:8px}',
+  ];
   return [
     {
       tag: 'style',
       children: `${rule(screen)}@keyframes silica-boot{0%{transform:translateX(-70%) scaleX(.7)}to{transform:translateX(100%) scaleX(.7)}}`,
       injectTo: 'head',
     },
+    { tag: 'style', children: rule(failure), injectTo: 'body' },
   ];
 }
 
@@ -129,6 +158,12 @@ function rgbOf(name: Parameters<typeof s2Color>[0]): [light: string, dark: strin
   );
   if (light === undefined || dark === undefined || others.length > 0) throw new Error(`S2 の色を読み取れません: ${color}`);
   return [light, dark];
+}
+
+function silicaVersion(): string {
+  // パスは src/vite と dist/vite のどちらから見ても同じである.
+  const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
+  return version;
 }
 
 function escapeHtml(text: string): string {

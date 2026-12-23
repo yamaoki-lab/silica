@@ -15,7 +15,8 @@ describe('bootStyles', () => {
   test('light と dark を指定した色は, 外観に合わせて切り替える', () => {
     const style = styleOf({ background: { light: '#fff', dark: '#000' }, accent: { light: '#0097d4', dark: '#33b5e5' } });
     expect(style).toContain('background:light-dark(#fff,#000)');
-    expect(style).toContain('background:light-dark(#0097d4,#33b5e5)');
+    // バーとボタン.
+    expect(style.match(/background:light-dark\(#0097d4,#33b5e5\)/g)).toHaveLength(2);
   });
 
   test('外観を固定すると, 1色ずつの指定がそのまま効く', () => {

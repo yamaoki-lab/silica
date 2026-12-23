@@ -35,6 +35,16 @@ describe('loadPage', () => {
     expect(timesSent(visit, /\.css$/)).toEqual([2]);
     expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
   });
+
+  test.each(['immutable', 'no-store'] as const)('欠落しているファイルを表示する (%s)', async (cache) => {
+    const css = await commands.visitBootPage({ cache, missing: 'css' });
+    expect(css.failure).toMatch(/\.css/);
+    expect(css.animation).toBe('none');
+    expect(css.page).toEqual({});
+    const js = await commands.visitBootPage({ cache, missing: 'js' });
+    expect(js.failure).toMatch(/\/index-[^/]+\.js/);
+    expect(js.failure).toMatch(/silica \d+\.\d+\.\d+/);
+  });
 });
 
 test('縦横比にかかわらずアイコンが指定した面積になる', async () => {

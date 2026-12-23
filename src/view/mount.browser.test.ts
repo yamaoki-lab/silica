@@ -33,6 +33,21 @@ test('初回のレンダリングでエラーが投げられると mount が拒�
   await expect(mount(document.body.appendChild(document.createElement('div')), { apps: [] })).rejects.toBe(error);
 });
 
+test('起動画面が mount の失敗理由を表示し, デスクトップが描画されると消える', async () => {
+  document.body.innerHTML = '<div id="silica-boot"><div role="alert" hidden><pre></pre></div></div><div></div>';
+  const [screen, el] = document.body.children as unknown as [HTMLElement, HTMLElement];
+  desktop.render = () => {
+    throw new Error('outer', { cause: error });
+  };
+  await expect(mount(el, { apps: [] })).rejects.toThrow('outer');
+  expect(screen.querySelector('[role=alert]')?.hasAttribute('hidden')).toBe(false);
+  expect(screen.querySelector('pre')?.textContent).toBe('Error: outer\nError: render error\n');
+
+  delete desktop.render;
+  await mount(document.body.appendChild(document.createElement('div')), { apps: [] });
+  expect(screen.isConnected).toBe(false);
+});
+
 test('デスクトップの準備完了後のエラーはページに報告される', async () => {
   const reportError = vi.spyOn(window, 'reportError').mockImplementation(() => {});
   let fail = () => {};
