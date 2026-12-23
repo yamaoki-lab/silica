@@ -1,0 +1,16 @@
+:host {
+  display: grid;
+  place-items: center;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--background);
+  font-family: system-ui, sans-serif;
+}
+main { display: grid; justify-items: center; gap: 24px; }
+svg { height: 96px; max-width: calc(100vw - 32px); }
+/* アイコンは自身で色を持ち, OS の設定に従う. */
+svg path { fill: currentColor; }
+.bar { width: min(320px, 100vw - 32px); height: 4px; border-radius: 2px; overflow: hidden; background: var(--track); }
+/* 幅に対するトランジションはチャンクが届くたびにやり直され, Safari ではバーが遅れてしまう. */
+i { display: block; height: 100%; width: calc(var(--value, 0) * 100%); background: var(--fill); }
+footer { position: absolute; right: 24px; bottom: 16px; font-size: 28px; font-weight: 100; line-height: 1.3; }
