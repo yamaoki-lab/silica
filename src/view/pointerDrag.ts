@@ -40,6 +40,7 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
     gesture = next;
     handle.setPointerCapture(event.pointerId);
     for (const [type, listener] of tracking) doc.addEventListener(type, listener, true);
+    for (const type of prevented) doc.addEventListener(type, prevent, true);
   };
 
   const onMove = (event: PointerEvent) => {
@@ -62,6 +63,11 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
     flush();
   };
 
+  // ブラウザは同じ押下に反応してはならない. WebKit は user-select が none の箇所でもテキストの選択を開始し,
+  // Firefox はすでに選択されているテキストのドラッグを開始し, ポインタを奪ってしまう.
+  const prevented = ['selectstart', 'dragstart'] as const;
+  const prevent = (event: Event) => event.preventDefault();
+
   const tracking = [
     ['pointermove', onMove],
     ['pointerup', onEnd],
@@ -70,6 +76,7 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
   ] as const;
   const stopTracking = () => {
     for (const [type, listener] of tracking) doc.removeEventListener(type, listener, true);
+    for (const type of prevented) doc.removeEventListener(type, prevent, true);
   };
 
   handle.addEventListener('pointerdown', onDown);

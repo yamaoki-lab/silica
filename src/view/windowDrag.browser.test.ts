@@ -108,6 +108,25 @@ test('最初の移動がすでにウインドウ内の iframe 上にあるマウ
   }
 });
 
+test('タイトルバーをドラッグしてもテキストは選択されず, 選択済みのテキストもドラッグされない', async () => {
+  const selections: Event[] = [];
+  const onSelect = (event: Event) => selections.push(event);
+  document.addEventListener('selectstart', onSelect);
+  // ここで選択済みのテキストのドラッグを開始するのは Firefox だけであり, テキストが選択されている場合のみなので, 代わりにイベントを送る.
+  const canDragText = () => document.body.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+  const { x, y } = centerOf(title);
+  try {
+    await commands.mouse([{ type: 'move', x, y }, { type: 'down' }, { type: 'move', x: x + 20, y: y + 10, steps: 5 }]);
+    expect(canDragText()).toBe(false);
+  } finally {
+    await commands.mouse([{ type: 'up' }]);
+    document.removeEventListener('selectstart', onSelect);
+  }
+  // WebKit は押下時に選択を開始するが, 他のブラウザは開始しない.
+  expect(selections.filter((event) => !event.defaultPrevented)).toEqual([]);
+  expect(canDragText()).toBe(true);
+});
+
 // ペンと指は Chrome DevTools Protocol で送るため, Chromium でのみ試す (#45).
 // 筆圧と傾きがページに届き, マウスと同様にウインドウがポインタに追従することを確かめる.
 for (const type of ['pen', 'touch'] as const) {
