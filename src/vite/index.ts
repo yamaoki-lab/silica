@@ -10,7 +10,7 @@ import { silicaMacros } from './macros.ts';
 import { scanEntries, silicaUnlistedPackages } from './packages.ts';
 import { sessionWasmPath } from './sessionWasm.ts';
 
-export type { BootColor, BootOptions } from './boot.ts';
+export type { BootColor, BootIcon, BootOptions } from './boot.ts';
 
 export interface SilicaOptions {
   // 起動画面 (#13).
@@ -34,7 +34,7 @@ export default function silica(options: SilicaOptions = {}): Plugin[] {
     silicaUnlistedPackages(packages),
     silicaJapaneseFonts(),
     silicaConfig(packages),
-    silicaBoot(options.boot),
+    ...silicaBoot(options.boot),
     silicaBootLoader(),
   ];
 }

@@ -26,6 +26,10 @@ describe('silicaBootLoader', () => {
     for (const [name, size] of listed) expect(Math.abs(size - Buffer.byteLength(files.get(name) ?? '')), name).toBeLessThan(256);
   });
 
+  test('小さくてもアイコンを独立したファイルとしてビルドする', () => {
+    expect(html).toMatch(/<img src="\.\/assets\/logo-[^"]+\.svg"/);
+  });
+
   test('ファイルが届く前に起動画面を表示するため, index.html を小さく保つ', () => {
     expect(gzipSync(html).length).toBeLessThan(2048);
   });

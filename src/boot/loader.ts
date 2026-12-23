@@ -2,6 +2,8 @@
 // 起動画面の表示中にページのファイルを読み込み, 届いたバイト数に応じてプログレスバーを進める (#13).
 // silica/vite は `loadPage` のソースを index.html に書き込むため, この関数は自身の外側のものを使ってはならない.
 
+import type { BootScreen } from './screen.ts';
+
 export interface BootFile {
   readonly url: string;
   // 非圧縮のバイトサイズ. `fetch` も非圧縮のバイト列を返すため, 圧縮の有無は関係ない.
@@ -21,7 +23,7 @@ export interface BootFiles {
 // 各ファイルはバイト数を数えるために `fetch` で読み込まれ, その後に実際に読み込まれるが, その際は HTTP キャッシュから取得される.
 export async function loadPage(
   page: Document,
-  bar: HTMLProgressElement | null,
+  { progress }: BootScreen,
   { styles, modules, entry, assets }: BootFiles,
   run: (url: string) => Promise<unknown>,
 ): Promise<void> {
@@ -69,15 +71,13 @@ export async function loadPage(
   if (cached) {
     try {
       for (const file of [...otherStyles, ...modules, entry, ...assets]) {
-        await read(file, () => {
-          if (bar !== null) bar.value = loaded / total;
-        });
+        await read(file, () => progress(Math.min(loaded / total, 1)));
       }
       // Vite が index.html を書き込んだ後にもファイルを編集するため, サイズにはわずかなずれがある.
-      if (bar !== null) bar.value = 1;
+      progress(1);
     } catch {
       // ページの開始にバイト数の計測は不要である. ファイルを読み込めない場合は, 下の実際の読み込みでも失敗する.
-      bar?.removeAttribute('value');
+      progress(undefined);
     }
   } else {
     for (const { url } of [...modules, entry]) link('modulepreload', url).catch(() => {});

@@ -7,6 +7,10 @@ import type {} from '@vitest/browser-playwright';
 import type { BrowserCommand } from 'vitest/node';
 import silica from '../vite/index.ts';
 
+export interface BootPageOptions {
+  readonly cache: 'immutable' | 'no-store';
+}
+
 const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml' };
 
 export async function buildBootPage(): Promise<Map<string, string | Uint8Array>> {
@@ -21,7 +25,7 @@ export async function buildBootPage(): Promise<Map<string, string | Uint8Array>>
       assetsInlineLimit: 0,
       rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /shared\.ts$/ }] } } },
     },
-    plugins: [silica()],
+    plugins: [silica({ boot: { icon: { src: './logo.svg', area: true }, name: 'Boot page' } })],
   });
   if (!('output' in result)) throw new Error('bootPage のビルドが 1 つの出力を返しませんでした');
   return new Map(result.output.map((file) => [file.fileName, file.type === 'chunk' ? file.code : file.source]));
@@ -63,12 +67,14 @@ export function bootPageServer(): Plugin {
 export type BootPageVisit = {
   // main.ts が <html> に書き込んだ内容.
   page: Record<string, string>;
+  // CSS ピクセル単位でのアイコンのサイズ.
+  icon: { width: number; height: number };
   // 各ファイルが送られた回数.
   sent: Record<string, number>;
 };
 
 // 新しいウインドウでページを開く. `limitNetwork` がリクエストを横取りするため, テスト用のウインドウは HTTP キャッシュを使用しない.
-export const visitBootPage: BrowserCommand<[cache: 'immutable' | 'no-store']> = async ({ context, page }, cache): Promise<BootPageVisit> => {
+export const visitBootPage: BrowserCommand<[options: BootPageOptions]> = async ({ context, page }, { cache }): Promise<BootPageVisit> => {
   const browser = context.browser();
   if (browser === null) throw new Error('ウインドウを開くブラウザがありません');
   const visitor = await browser.newContext();
@@ -78,6 +84,7 @@ export const visitBootPage: BrowserCommand<[cache: 'immutable' | 'no-store']> = 
     await visit.goto(url);
     await visit.waitForSelector('html[data-parts]', { state: 'attached', timeout: 10_000 });
     return {
+      icon: await visit.evaluate('(async () => { const icon = document.querySelector("#silica-boot img"); await icon.decode(); return { width: icon.width, height: icon.height }; })()'),
       page: await visit.evaluate<Record<string, string>>('({ ...document.documentElement.dataset })'),
       sent: await (await visitor.request.get(`${url}sent`)).json(),
     };

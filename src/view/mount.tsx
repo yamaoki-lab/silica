@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { WindowStore } from '../agate/store.ts';
 import { bootElementId } from '../boot/ids.ts';
+import { bootScreen } from '../boot/screen.ts';
 import { loadSession } from '../session/index.ts';
 import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
 import type { MountOptions, WindowContent, WindowId } from './app.ts';
@@ -53,8 +54,7 @@ export async function mount(el: HTMLElement, { apps, storage }: MountOptions): P
       />,
     );
   });
-  // デスクトップが描けたので, 起動画面を消す. スプラッシュスクリーンを入れるまでは, この画面をここまで出しておく.
-  el.ownerDocument.getElementById(bootElementId)?.remove();
+  bootScreen(el.ownerDocument.getElementById(bootElementId)).finish();
   for (const { app, autostart } of entries) {
     if (autostart) void launch(app);
   }

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { type IndexHtmlTransformContext, minifySync, type Plugin } from 'vite';
 import { bootElementId } from '../boot/ids.ts';
 import { type BootFile, type BootFiles, loadPage } from '../boot/loader.ts';
+import { bootScreen } from '../boot/screen.ts';
 import { sessionWasmPath } from './sessionWasm.ts';
 
 export function silicaBootLoader(): Plugin {
@@ -75,8 +76,8 @@ function takeFiles(
 }
 
 function bootScript(files: BootFiles): string {
-  const bar = `document.querySelector(${JSON.stringify(`#${bootElementId} progress`)})`;
-  const source = `(${loadPage})(document,${bar},${JSON.stringify(files)},(url)=>import(url))`;
+  const screen = `(${bootScreen})(document.getElementById(${JSON.stringify(bootElementId)}))`;
+  const source = `(${loadPage})(document,${screen},${JSON.stringify(files)},(url)=>import(url))`;
   const { code, errors } = minifySync('boot.js', source);
   if (errors.length > 0) throw new Error(`起動スクリプトの minify に失敗しました: ${errors[0]?.message}`);
   // このスクリプトは HTML にそのまま書き込まれる.
