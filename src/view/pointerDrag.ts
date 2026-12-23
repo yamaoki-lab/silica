@@ -16,7 +16,6 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
   const view = doc.defaultView;
   if (view === null) return () => {};
   let gesture: DragGesture | undefined;
-  let captured = false;
   let apply: ((delta: Point) => void) | undefined;
   let pending: Point | undefined;
   let frame = 0;
@@ -29,9 +28,9 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
     pending = undefined;
   };
 
-  // ポインタをキャプチャするのは, 遊びを超えて動き始めた時. 押した時にキャプチャすると, 離した時の pointerup と click が
-  // タイトルバーに届き, タイトルバーの中のボタン (閉じるボタン等) が押せなくなる.
-  // 動き始めるまでは document 上でポインタを追跡し, 遊びを超える前にタイトルバーの外へ出ても追えるようにする.
+  // 押下時にポインタをキャプチャする. キャプチャされるまでは, Firefox はポインタが入った iframe にそのイベントを渡すため,
+  // 素早いドラッグでは移動と終了が失われてしまう.
+  // その後に続くクリックはハンドルに届くため, ハンドル内のボタンの押下に対して `begin` は undefined を返す必要がある.
   const onDown = (event: PointerEvent) => {
     if (gesture !== undefined) return;
     const next = DragGesture.begin(event, slop);
@@ -39,7 +38,7 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
     apply = begin(event);
     if (apply === undefined) return;
     gesture = next;
-    captured = false;
+    handle.setPointerCapture(event.pointerId);
     for (const [type, listener] of tracking) doc.addEventListener(type, listener, true);
   };
 
@@ -47,10 +46,6 @@ export function attachPointerDrag(handle: HTMLElement, { begin, slop }: PointerD
     if (gesture === undefined || event.pointerId !== gesture.pointerId) return;
     const delta = gesture.update(event);
     if (delta === undefined) return;
-    if (!captured) {
-      captured = true;
-      handle.setPointerCapture(event.pointerId);
-    }
     pending = delta;
     if (frame === 0) frame = view.requestAnimationFrame(flush);
   };
