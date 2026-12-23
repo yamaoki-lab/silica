@@ -4,6 +4,9 @@ Web の画面のフレームワーク. ウインドウの管理, メニュー, �
 
 各バージョンでできることと, まだできないことは `docs/releases/` のリリースノートに記載されています.
 
+サンプルと API ドキュメントは <https://yamaoki-lab.github.io/silica/> にあります.
+同じドキュメントが Markdown でも利用でき, <https://yamaoki-lab.github.io/silica/api/md/README.md> から参照できます.
+
 ## 使い方
 
 GitHub リリースから tarball を追加し, あわせて silica がプロダクトと共有するライブラリを追加してください.
