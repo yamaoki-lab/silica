@@ -50,6 +50,11 @@ export interface AppContext {
    * 閉じられない場合は例外を投げる.
    */
   closeWindow(id: WindowId): void;
+  /**
+   * アプリケーションのウインドウを前面に出す.
+   * モーダルウインドウにブロックされている場合など, 前面に出せないときは例外を投げる.
+   */
+  bringWindowToFront(id: WindowId): void;
 }
 
 export interface AppHandlers {

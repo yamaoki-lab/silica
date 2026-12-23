@@ -149,6 +149,23 @@ test('欠落した項目は警告なしで既定値を使用し, 未知の項目
   expect(open).toHaveBeenCalledOnce();
 });
 
+test('アプリケーションは自身のウインドウの 1 つを前面に出し, 閉じられたウインドウに対してはエラーを受け取る', async () => {
+  let context!: AppContext;
+  const app = application('editor', defineAppStart((given) => {
+    context = given;
+    return defaultAppHandlers;
+  }));
+  const { launch, fronts } = await scenario(app);
+  await launch(app);
+  const first = context.openWindow(windowOptions('First'));
+  const second = context.openWindow(windowOptions('Second'));
+  expect(fronts.at(-1)).toBe(second);
+  context.bringWindowToFront(first);
+  expect(fronts.at(-1)).toBe(first);
+  context.closeWindow(second);
+  expect(() => context.bringWindowToFront(second)).toThrow('bringWindowToFront');
+});
+
 test('待機せずに最後のウインドウを置き換えた場合は終了するかどうかを確認しない', async () => {
   let replace!: () => void;
   const decide = vi.fn(() => true);
