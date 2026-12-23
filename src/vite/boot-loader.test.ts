@@ -17,6 +17,7 @@ describe('silicaBootLoader', () => {
 
   test('他のビルド済みファイルを指すタグは残す', () => {
     expect(html).toMatch(/<link rel="icon" href="\.\/assets\/icon-[^"]+\.svg"/);
+    expect(html).toMatch(/<link rel="preload" as="image" href="\.\/assets\/logo-[^"]+\.svg"/);
   });
 
   test('セッションの wasm を含め, 各ファイルを非圧縮のサイズとともに列挙する', () => {

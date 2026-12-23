@@ -8,7 +8,8 @@ import type { BrowserCommand } from 'vitest/node';
 import silica from '../vite/index.ts';
 
 export interface BootPageOptions {
-  readonly cache: 'immutable' | 'no-store';
+  // `vary` は `immutable` と同様にファイルを保持しつつ, `Vary: Origin` も送信する.
+  readonly cache: 'immutable' | 'vary' | 'no-store';
   // サーバが持っていないファイル: スタイルシートまたはエントリ.
   readonly missing?: 'css' | 'js';
 }
@@ -16,6 +17,18 @@ export interface BootPageOptions {
 const missingFile = { css: /\.css$/, js: /\/index-[^/]+\.js$/ };
 
 const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml' };
+
+// index.html 内のタグとは異なり, ファイルの最終的な名前をすでに持つタグを追加する.
+const preloadLogo: Plugin = {
+  name: 'preload-logo',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, { bundle = {} }) {
+      const logo = Object.keys(bundle).find((name) => name.includes('logo'));
+      return [{ tag: 'link', attrs: { rel: 'preload', as: 'image', href: `./${logo}` } }];
+    },
+  },
+};
 
 export async function buildBootPage(): Promise<Map<string, string | Uint8Array>> {
   const result = await build({
@@ -29,7 +42,7 @@ export async function buildBootPage(): Promise<Map<string, string | Uint8Array>>
       assetsInlineLimit: 0,
       rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /shared\.ts$/ }] } } },
     },
-    plugins: [silica({ boot: { icon: { src: './logo.svg', area: true }, name: 'Boot page' } })],
+    plugins: [preloadLogo, silica({ boot: { icon: { src: './logo.svg', area: true }, name: 'Boot page' } })],
   });
   if (!('output' in result)) throw new Error('bootPage のビルドが 1 つの出力を返しませんでした');
   return new Map(result.output.map((file) => [file.fileName, file.type === 'chunk' ? file.code : file.source]));
@@ -56,7 +69,8 @@ export function bootPageServer(): Plugin {
           counts[name] = (counts[name] ?? 0) + 1;
           const immutable = cache !== 'no-store' && name !== 'index.html';
           // Vite は `Vary: Origin` を付ける. Chrome はモジュールには `Origin` を送るが `fetch` には送らないため, ファイルを再ダウンロードしてしまう.
-          response.removeHeader('Vary');
+          if (cache !== 'vary') response.removeHeader('Vary');
+          else response.setHeader('Vary', 'Origin');
           response.writeHead(200, {
             'Content-Type': types[name.split('.').at(-1) ?? ''] ?? 'application/octet-stream',
             'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store',

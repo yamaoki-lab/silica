@@ -36,6 +36,12 @@ describe('loadPage', () => {
     expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
   });
 
+  // `fetch` と `import` は異なる `Origin` ヘッダを送信するため, スクリプトを読み込む前にスタイルシートによってこれが判明する.
+  test('Vary: Origin を返すサーバからスクリプトを 2 回ダウンロードしない', async () => {
+    const visit = await commands.visitBootPage({ cache: 'vary' });
+    expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
+  });
+
   test.each(['immutable', 'no-store'] as const)('欠落しているファイルを表示する (%s)', async (cache) => {
     const css = await commands.visitBootPage({ cache, missing: 'css' });
     expect(css.failure).toMatch(/\.css/);
