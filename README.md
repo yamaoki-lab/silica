@@ -30,6 +30,10 @@ import { defineConfig } from 'vite';
 export default defineConfig({ plugins: [silica(), react()] });
 ```
 
+ビルドが `assets/` に出力するファイルは, `Cache-Control: public, max-age=31536000, immutable` を付け, `Vary: Origin` を付けずに配信する.
+ブラウザがこれらのファイルをキャッシュに保持している場合にのみ, 起動画面はどのくらい読み込まれたかを表示できる.
+`index.html` にはこのヘッダを送ってはならない: 更新後もブラウザが古いページを表示し続けてしまう.
+
 ページのエントリファイルにアプリケーションを登録してください.
 デスクトップはその要素のサイズになるため, 要素に高さを指定してください.
 
@@ -65,7 +69,7 @@ export default defineAppStart(({ openWindow }) => {
 - `src/passion/`: 見た目
 - `src/view/`: アプリケーションとの契約と, agate と passion を組み合わせるコンポーネント
 - `src/apps/`: 付属のアプリケーション. `silica/apps` から import する
-- `src/vite/`: silica を組み込む製品の Vite の設定に足すプラグイン (`plugins: [silica(), react()]`). `silica/vite` から import する. 製品のビルド時に Node で動く. 起動画面も index.html に差し込む
+- `src/vite/`: silica を組み込む製品の Vite の設定に足すプラグイン (`plugins: [silica(), react()]`). `silica/vite` から import する. 製品のビルド時に Node で動く. 起動画面と, ページを読み込んで進捗を表示するスクリプトも index.html に追加する.
   - S2 スタイルマクロを使用し TS ソースとして配布される別のパッケージを使うには, その名前を指定する: `silica({ packages: ['@example/pane'] })`
 - `src/boot/`: 起動画面について, `silica/vite` とページの両方から参照するもの
 - `src/session/`: セッションを TS から使う所 (ラッパーと, wasm を読んで立ち上げる処理). .proto から生成した型とセッションの wasm もここに作られる (リポジトリには入れない)

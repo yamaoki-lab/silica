@@ -1,0 +1,32 @@
+import { gzipSync } from 'node:zlib';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { buildBootPage } from '../testdata/bootPageServer.ts';
+
+describe('silicaBootLoader', () => {
+  let files: Awaited<ReturnType<typeof buildBootPage>>;
+  let html: string;
+  beforeAll(async () => {
+    files = await buildBootPage();
+    html = String(files.get('index.html'));
+  });
+
+  test('読み込むファイルのタグをページから取り除く', () => {
+    expect(html).not.toMatch(/<script[^>]+src=/);
+    expect(html).not.toMatch(/rel="(stylesheet|modulepreload)"/);
+  });
+
+  test('他のビルド済みファイルを指すタグは残す', () => {
+    expect(html).toMatch(/<link rel="icon" href="\.\/assets\/icon-[^"]+\.svg"/);
+  });
+
+  test('セッションの wasm を含め, 各ファイルを非圧縮のサイズとともに列挙する', () => {
+    const listed = [...html.matchAll(/url:`\.\/([^`]+)`,size:(\d+)/g)].map(([, name = '', size]) => [name, Number(size)] as const);
+    expect(listed.map(([name]) => name.split('.').at(-1))).toEqual(['css', 'js', 'js', 'wasm']);
+    // Vite は index.html を書き込んだ後にモジュールを少し編集する.
+    for (const [name, size] of listed) expect(Math.abs(size - Buffer.byteLength(files.get(name) ?? '')), name).toBeLessThan(256);
+  });
+
+  test('ファイルが届く前に起動画面を表示するため, index.html を小さく保つ', () => {
+    expect(gzipSync(html).length).toBeLessThan(2048);
+  });
+});

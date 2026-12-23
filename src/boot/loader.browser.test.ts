@@ -1,0 +1,38 @@
+// ビルド済みのページを開き, 起動画面がページをどのように読み込んだかを確認する.
+import { describe, expect, test } from 'vitest';
+import { commands, server } from 'vitest/browser';
+import type { BootPageVisit } from '../testdata/bootPageServer.ts';
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    visitBootPage: (cache: 'immutable' | 'no-store') => Promise<BootPageVisit>;
+  }
+}
+
+const timesSent = ({ sent }: BootPageVisit, name: RegExp) =>
+  Object.entries(sent).filter(([path]) => name.test(path)).map(([, times]) => times);
+// エントリ, 共有モジュール, 後からインポートされるモジュール, およびセッションの wasm.
+const onceEach = [1, 1, 1, 1];
+
+describe('loadPage', () => {
+  test('スタイルシートが適用された後にページを開始する', async () => {
+    const { page } = await commands.visitBootPage('immutable');
+    expect(page.margin).toBe('7px');
+    expect(page.parts).toBe('later');
+  });
+
+  // Playwright は WebKit をプライベートウインドウのように開くため, ファイルを読み込んだ直後にキャッシュから取得できない.
+  test.skipIf(server.browser === 'webkit')('バーを最後まで進め, 各ファイルを 1 回ずつダウンロードする', async () => {
+    const visit = await commands.visitBootPage('immutable');
+    expect(visit.page.position).toBe('1');
+    expect(timesSent(visit, /\.css$/)).toEqual([1]);
+    expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
+  });
+
+  test('ブラウザがファイルを保持しない場合は最初のスタイルシートだけを 2 回ダウンロードする', async () => {
+    const visit = await commands.visitBootPage('no-store');
+    expect(visit.page.position).toBe('-1');
+    expect(timesSent(visit, /\.css$/)).toEqual([2]);
+    expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
+  });
+});

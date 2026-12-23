@@ -6,6 +6,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import type { BrowserContext, Frame, Request } from 'playwright';
 import type { BrowserCommand } from 'vitest/node';
+import { bootPageServer, visitBootPage } from './src/testdata/bootPageServer.ts';
 import silica from './src/vite/index.ts';
 
 // テストページの CSS px 単位でのポインタ操作.
@@ -184,7 +185,7 @@ export default defineConfig({
       },
       {
         // アプリケーションが使うものと同じプラグインを使い, 実際の利用時と同じ状態で silica をテストできるようにする (S2 マクロ, セッションの wasm のサイズ, 起動画面).
-        plugins: [silica()],
+        plugins: [silica(), bootPageServer()],
         test: {
           name: 'browser',
           include: ['src/**/*.browser.test.ts', 'src/**/*.browser.test.tsx'],
@@ -193,7 +194,7 @@ export default defineConfig({
             enabled: true,
             // 漢字が日本の字体で描画されるよう, テストページに lang="ja" を指定する.
             testerHtmlPath: './src/testdata/tester.html',
-            commands: { mouse, pointer, platformFonts, limitNetwork, takeBlockedRequests },
+            commands: { mouse, pointer, platformFonts, limitNetwork, takeBlockedRequests, visitBootPage },
             // CSS px 単位でのページのサイズ. ウインドウがデフォルトのサイズで開いて動き回る余裕がある一般的な大きさ.
             viewport: { width: 1280, height: 720 },
             // ウインドウを表示するかどうかはデフォルトに任せる (CI でのみヘッドレスになる).
