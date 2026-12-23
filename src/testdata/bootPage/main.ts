@@ -3,9 +3,9 @@
 import { sessionWasmUrl } from '../../session/wasm.ts';
 import { loadedParts } from './shared.ts';
 
-const bar = document.querySelector('#silica-boot progress') as HTMLProgressElement;
-// バーに値が表示されていない間は -1.
-const position = bar.position;
+const bar = document.querySelector('#silica-boot [role=progressbar]');
+// パーセンテージ, またはバーが値を示していない間は null.
+const position = bar?.getAttribute('aria-valuenow');
 const margin = getComputedStyle(document.body).marginLeft;
 await (await fetch(sessionWasmUrl)).arrayBuffer();
 (await import('./later.ts')).addLater();

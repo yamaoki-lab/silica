@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { WindowStore } from '../agate/store.ts';
 import { bootElementId } from '../boot/ids.ts';
+import { type BootScreen, bootScreen } from '../boot/screen.ts';
 import { loadSession } from '../session/index.ts';
 import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
 import type { MountOptions, WindowContent, WindowId } from './app.ts';
@@ -13,8 +14,19 @@ import { claimPage, followSession, toApplications, toLaunchEntries } from './lau
 
 // デスクトップが出たら解決する. 自動起動したアプリケーションは待たない.
 // silica 自体を起動できない場合 (wasm を読み込めない場合, 2 回目の `mount`, 不正または重複したアプリケーション ID, あるいは初回のレンダリング中のエラー) にのみ拒否する.
-export async function mount(el: HTMLElement, { apps, storage }: MountOptions): Promise<void> {
+export async function mount(el: HTMLElement, options: MountOptions): Promise<void> {
+  // 2 回目の `mount` は画面に触れずに拒否する: 1 回目がまだ起動中である可能性があるためである.
   claimPage();
+  const screen = bootScreen(el.ownerDocument.getElementById(bootElementId));
+  try {
+    await start(el, options, screen);
+  } catch (error) {
+    screen.fail([error]);
+    throw error;
+  }
+}
+
+async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: BootScreen): Promise<void> {
   const view = el.ownerDocument.defaultView;
   if (view === null) throw new Error('mount に渡した要素が, ウインドウに表示される文書の中に無い');
   const entries = toLaunchEntries(apps);
@@ -53,8 +65,7 @@ export async function mount(el: HTMLElement, { apps, storage }: MountOptions): P
       />,
     );
   });
-  // デスクトップが描けたので, 起動画面を消す. スプラッシュスクリーンを入れるまでは, この画面をここまで出しておく.
-  el.ownerDocument.getElementById(bootElementId)?.remove();
+  screen.finish();
   for (const { app, autostart } of entries) {
     if (autostart) void launch(app);
   }

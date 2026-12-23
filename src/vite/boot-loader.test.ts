@@ -17,6 +17,7 @@ describe('silicaBootLoader', () => {
 
   test('他のビルド済みファイルを指すタグは残す', () => {
     expect(html).toMatch(/<link rel="icon" href="\.\/assets\/icon-[^"]+\.svg"/);
+    expect(html).toMatch(/<link rel="preload" as="image" href="\.\/assets\/logo-[^"]+\.svg"/);
   });
 
   test('セッションの wasm を含め, 各ファイルを非圧縮のサイズとともに列挙する', () => {
@@ -26,7 +27,13 @@ describe('silicaBootLoader', () => {
     for (const [name, size] of listed) expect(Math.abs(size - Buffer.byteLength(files.get(name) ?? '')), name).toBeLessThan(256);
   });
 
+  test('小さくてもアイコンを独立したファイルとしてビルドする', () => {
+    expect(html).toMatch(/<img src="\.\/assets\/logo-[^"]+\.svg"/);
+  });
+
   test('ファイルが届く前に起動画面を表示するため, index.html を小さく保つ', () => {
-    expect(gzipSync(html).length).toBeLessThan(2048);
+    // これだけの量を受信すればブラウザはバーを描画できる.
+    expect(gzipSync(html.slice(0, html.indexOf('<div role="alert"'))).length).toBeLessThan(1024);
+    expect(gzipSync(html).length).toBeLessThan(2560);
   });
 });

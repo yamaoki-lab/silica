@@ -28,6 +28,7 @@ describe('silica', () => {
       'silica:japanese-fonts',
       'silica:config',
       'silica:boot',
+      'silica:boot-style',
       'silica:boot-loader',
     ]);
     expect(plugins[0]?.enforce).toBe('pre');

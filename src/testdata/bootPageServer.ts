@@ -1,5 +1,5 @@
 // silica/vite で bootPage をビルドし, 各ファイルが送られた回数を数えながらブラウザテストに配信する.
-// 各訪問で HTTP キャッシュを共有しないよう, /boot-page/<cache>-<visit>/ ごとに独自のファイルのコピーを持つ.
+// 各訪問で HTTP キャッシュを共有しないよう, /boot-page/<cache>_<missing>_<visit>/ ごとに独自のファイルのコピーを持つ.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'vite';
@@ -7,7 +7,28 @@ import type {} from '@vitest/browser-playwright';
 import type { BrowserCommand } from 'vitest/node';
 import silica from '../vite/index.ts';
 
+export interface BootPageOptions {
+  // `vary` は `immutable` と同様にファイルを保持しつつ, `Vary: Origin` も送信する.
+  readonly cache: 'immutable' | 'vary' | 'no-store';
+  // サーバが持っていないファイル: スタイルシートまたはエントリ.
+  readonly missing?: 'css' | 'js';
+}
+
+const missingFile = { css: /\.css$/, js: /\/index-[^/]+\.js$/ };
+
 const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml' };
+
+// index.html 内のタグとは異なり, ファイルの最終的な名前をすでに持つタグを追加する.
+const preloadLogo: Plugin = {
+  name: 'preload-logo',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, { bundle = {} }) {
+      const logo = Object.keys(bundle).find((name) => name.includes('logo'));
+      return [{ tag: 'link', attrs: { rel: 'preload', as: 'image', href: `./${logo}` } }];
+    },
+  },
+};
 
 export async function buildBootPage(): Promise<Map<string, string | Uint8Array>> {
   const result = await build({
@@ -21,7 +42,7 @@ export async function buildBootPage(): Promise<Map<string, string | Uint8Array>>
       assetsInlineLimit: 0,
       rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /shared\.ts$/ }] } } },
     },
-    plugins: [silica()],
+    plugins: [preloadLogo, silica({ boot: { icon: { src: './logo.svg', area: true }, name: 'Boot page' } })],
   });
   if (!('output' in result)) throw new Error('bootPage のビルドが 1 つの出力を返しませんでした');
   return new Map(result.output.map((file) => [file.fileName, file.type === 'chunk' ? file.code : file.source]));
@@ -42,11 +63,14 @@ export function bootPageServer(): Plugin {
           files ??= buildBootPage();
           const name = path === '' ? 'index.html' : path;
           const body = (await files).get(name);
-          if (body === undefined) return void response.writeHead(404).end();
+          const [cache, missing] = visit.split('_');
+          const isMissing = (missing === 'css' || missing === 'js') && missingFile[missing].test(name);
+          if (body === undefined || isMissing) return void response.writeHead(404).end();
           counts[name] = (counts[name] ?? 0) + 1;
-          const immutable = visit.startsWith('immutable') && name !== 'index.html';
+          const immutable = cache !== 'no-store' && name !== 'index.html';
           // Vite は `Vary: Origin` を付ける. Chrome はモジュールには `Origin` を送るが `fetch` には送らないため, ファイルを再ダウンロードしてしまう.
-          response.removeHeader('Vary');
+          if (cache !== 'vary') response.removeHeader('Vary');
+          else response.setHeader('Vary', 'Origin');
           response.writeHead(200, {
             'Content-Type': types[name.split('.').at(-1) ?? ''] ?? 'application/octet-stream',
             'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store',
@@ -61,23 +85,38 @@ export function bootPageServer(): Plugin {
 }
 
 export type BootPageVisit = {
-  // main.ts が <html> に書き込んだ内容.
+  // main.ts が <html> に書き込んだ内容. ページが起動しなかった場合は空.
   page: Record<string, string>;
+  // CSS ピクセル単位でのアイコンのサイズ.
+  icon: { width: number; height: number };
+  // ページが起動しなかった場合に, ユーザに表示されるエラーとバーのアニメーション.
+  failure?: string;
+  animation?: string;
   // 各ファイルが送られた回数.
   sent: Record<string, number>;
 };
 
 // 新しいウインドウでページを開く. `limitNetwork` がリクエストを横取りするため, テスト用のウインドウは HTTP キャッシュを使用しない.
-export const visitBootPage: BrowserCommand<[cache: 'immutable' | 'no-store']> = async ({ context, page }, cache): Promise<BootPageVisit> => {
+export const visitBootPage: BrowserCommand<[options: BootPageOptions]> = async ({ context, page }, { cache, missing }): Promise<BootPageVisit> => {
   const browser = context.browser();
   if (browser === null) throw new Error('ウインドウを開くブラウザがありません');
   const visitor = await browser.newContext();
   try {
-    const url = new URL(`/boot-page/${cache}-${randomUUID()}/`, page.url()).href;
+    const url = new URL(`/boot-page/${cache}_${missing}_${randomUUID()}/`, page.url()).href;
     const visit = await visitor.newPage();
     await visit.goto(url);
-    await visit.waitForSelector('html[data-parts]', { state: 'attached', timeout: 10_000 });
+    await visit.waitForSelector('html[data-parts], [data-failed]', { state: 'attached', timeout: 10_000 });
+    let failure: string | undefined;
+    let animation: string | undefined;
+    if (missing !== undefined) {
+      await visit.getByRole('button', { name: 'エラーの内容を表示' }).click();
+      failure = await visit.getByRole('dialog').locator('pre').innerText();
+      animation = await visit.evaluate<string>('getComputedStyle(document.querySelector("#silica-boot i")).animationName');
+    }
     return {
+      failure,
+      animation,
+      icon: await visit.evaluate('(async () => { const icon = document.querySelector("#silica-boot img"); await icon.decode(); return { width: icon.width, height: icon.height }; })()'),
       page: await visit.evaluate<Record<string, string>>('({ ...document.documentElement.dataset })'),
       sent: await (await visitor.request.get(`${url}sent`)).json(),
     };
