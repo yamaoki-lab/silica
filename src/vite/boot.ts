@@ -160,7 +160,7 @@ function rgbOf(name: Parameters<typeof s2Color>[0]): [light: string, dark: strin
   return [light, dark];
 }
 
-function silicaVersion(): string {
+export function silicaVersion(): string {
   // パスは src/vite と dist/vite のどちらから見ても同じである.
   const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
   return version;

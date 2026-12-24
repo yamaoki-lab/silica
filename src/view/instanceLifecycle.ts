@@ -121,7 +121,7 @@ export function createLauncher(
     }
   }
 
-  return async (app, request = {}) => {
+  return async function launch(app, request = {}) {
     let instanceId: InstanceId;
     try {
       const opened = session.send({
@@ -191,6 +191,12 @@ export function createLauncher(
     } catch (error) {
       report(`アプリケーション ${app.id} を起動できなかった`, error);
       if (instance.windowCount === 0) terminate(instance);
+      // 開かれたウインドウは, ユーザがアプリケーションを再び開くまで残る.
+      const startAgain = () => {
+        terminate(instance);
+        void launch(app, request);
+      };
+      instance.progress.fail({ error, reopen: startAgain });
     } finally {
       instance.progress.finish();
       // 配信中に行われたリクエストが自分の順番を待てるよう, すべてのリクエストが配信されるまでキューを保持する.

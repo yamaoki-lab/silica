@@ -1,4 +1,4 @@
-// 起動中のアプリケーションと, それぞれについてデスクトップが表示するもの.
+// 起動中または起動できなかったアプリケーションと, それぞれについてデスクトップが表示するもの.
 import type { Splash } from '../boot/splash.ts';
 import type { AppDeclaration, AppName } from './app.ts';
 import type { AppSplashes } from './appSplashes.ts';
@@ -10,12 +10,20 @@ export interface Launch {
   readonly step: number;
   // 汎用表示の場合は undefined.
   readonly splash: Splash | undefined;
+  readonly failure: LaunchFailure | undefined;
   // 消え始めている. デスクトップはアニメーションの後に `remove` を呼び出す.
   readonly isLeaving: boolean;
 }
 
+export interface LaunchFailure {
+  readonly error: unknown;
+  readonly reopen: () => void;
+}
+
 export interface LaunchProgress {
+  // `fail` の後は何もしない: 失敗はユーザが閉じる.
   finish(): void;
+  fail(failure: LaunchFailure): void;
 }
 
 export class LaunchStore {
@@ -41,8 +49,8 @@ export class LaunchStore {
     let step = 0;
     while (used.has(step)) step++;
     const splash = this.#splashes.create(app);
-    this.#set([...this.#launches, { key, app, step, splash, isLeaving: false }]);
-    const find = () => this.#launches.find((launch) => launch.key === key && !launch.isLeaving);
+    this.#set([...this.#launches, { key, app, step, splash, failure: undefined, isLeaving: false }]);
+    const find = () => this.#launches.find((launch) => launch.key === key && launch.failure === undefined && !launch.isLeaving);
     if (splash === undefined && app.splash !== undefined) {
       void this.#splashes.load(app).then(() => {
         if (find() !== undefined) this.#update(key, { splash: this.#splashes.create(app) });
@@ -51,6 +59,17 @@ export class LaunchStore {
     return {
       finish: () => {
         if (find() !== undefined) this.leave(key);
+      },
+      fail: (failure) => {
+        const launch = find();
+        // 起動関数はウインドウを開いた後, スプラッシュがすでに消えた状態で失敗することがある.
+        if (launch === undefined) return this.begin(app).fail(failure);
+        try {
+          launch.splash?.fail?.([failure.error]);
+        } catch (error) {
+          console.error(`アプリケーション ${app.id} のスプラッシュが失敗しました`, error);
+        }
+        this.#update(key, { failure });
       },
     };
   }

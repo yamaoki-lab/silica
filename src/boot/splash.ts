@@ -12,7 +12,7 @@ export interface Splash extends HTMLElement {
   // バーの幅に対する CSS トランジションはそのたびにやり直され, Safari ではバーが遅れてしまう.
   progress(fraction: number | undefined): void;
   // 起動できなかった. このメソッドがない場合, ページは起動画面に戻り, 起動画面がエラーを表示する.
-  // アプリケーションに対しては呼ばれない.
+  // アプリケーションの場合, いずれの場合も silica はスプラッシュの上のダイアログにエラーを表示する.
   fail?(errors: readonly unknown[]): void;
   // デスクトップが描画されたか, アプリケーションが最初のウインドウを開いた. 要素はただちに, またはアニメーションの後に自身を削除する: silica は以降これを使用しない.
   finish(): void;
