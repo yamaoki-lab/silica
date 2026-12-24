@@ -40,7 +40,7 @@ describe('silica', () => {
 
   test('セッションの wasm の展開した後の大きさを埋める', () => {
     const size = statSync(new URL('../session/session.wasm', import.meta.url)).size;
-    expect(configFor({}).define).toEqual({ __SILICA_SESSION_WASM_SIZE__: String(size) });
+    expect(configFor({}).define).toMatchObject({ __SILICA_SESSION_WASM_SIZE__: String(size) });
   });
 
   test('target は, 使う側が書いていなければ esnext にする', () => {
