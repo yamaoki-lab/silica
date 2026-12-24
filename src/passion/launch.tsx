@@ -19,6 +19,13 @@ export function LaunchLayer({ children }: { children?: ReactNode }) {
   return <div className={layer}>{children}</div>;
 }
 
+// アプリケーションのスプラッシュを配置する場所.
+const splashHost = style({ position: 'absolute', top: 0, left: 0, pointerEvents: 'auto' });
+
+export function SplashHost({ rootRef }: { rootRef: Ref<HTMLDivElement> }) {
+  return <div ref={rootRef} className={splashHost} />;
+}
+
 export interface LaunchWindowProps {
   name: LocalizedName;
   rootRef: Ref<HTMLDivElement>;
@@ -28,6 +35,7 @@ export interface LaunchWindowProps {
 // 間隔は起動画面のもの, パディングは狭い画面での S2 ダイアログのものに合わせている.
 const launching = style({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: 24 });
 
+// 汎用表示. アプリケーションは代わりに独自のスプラッシュを表示できる.
 export function LaunchWindow({ name, rootRef, titleBarRef }: LaunchWindowProps) {
   const strings = usePassionStrings();
   const title = useLocalizedName(name);
