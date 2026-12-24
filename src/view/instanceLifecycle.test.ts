@@ -5,6 +5,7 @@ import { defineAppStart, type AppContext, type AppDeclaration, type AppStart, ty
 import { defaultAppHandlers } from './appHandlers.ts';
 import { createLauncher } from './instanceLifecycle.ts';
 import { toApplications, toLaunchEntries } from './launch.ts';
+import { LaunchStore } from './launchStore.ts';
 
 const wasm = readFileSync(new URL('../session/session.wasm', import.meta.url));
 const windowOptions = (title: string) => ({ title, content: () => {} });
@@ -21,14 +22,15 @@ const viewer = application('viewer', defineAppStart(({ openWindow }) => {
 async function scenario(...apps: AppDeclaration[]) {
   const session = await loadSession(new Response(wasm), { applications: toApplications(toLaunchEntries(apps)) });
   const report = vi.fn();
-  const launch = createLauncher(session, new Map<WindowId, WindowContent>(), vi.fn(), report);
+  const launches = new LaunchStore();
+  const launch = createLauncher(session, new Map<WindowId, WindowContent>(), vi.fn(), launches, report);
   const fronts: number[] = [];
   const ended: number[] = [];
   session.subscribe(({ body }) => {
     if (body?.$case === 'frontWindowChanged') fronts.push(body.value.windowId);
     if (body?.$case === 'instanceTerminated') ended.push(body.value.instanceId);
   });
-  return { launch, session, report, fronts, ended };
+  return { launch, launches, session, report, fronts, ended };
 }
 
 afterEach(() => vi.restoreAllMocks());

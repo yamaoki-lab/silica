@@ -11,6 +11,8 @@ import { Desktop } from './Desktop.tsx';
 import { followFrontWindow } from './frontWindow.ts';
 import { createLauncher } from './instanceLifecycle.ts';
 import { claimPage, followSession, toApplications, toLaunchEntries } from './launch.ts';
+import { Launches } from './Launches.tsx';
+import { LaunchStore } from './launchStore.ts';
 
 // デスクトップが出たら解決する. 自動起動したアプリケーションは待たない.
 // silica 自体を起動できない場合 (wasm を読み込めない場合, 2 回目の `mount`, 不正または重複したアプリケーション ID, あるいは初回のレンダリング中のエラー) にのみ拒否する.
@@ -41,7 +43,8 @@ async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: B
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
   const front = followFrontWindow(session, store);
-  const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage));
+  const launches = new LaunchStore();
+  const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage), launches);
 
   await new Promise<void>((resolve, reject) => {
     let ready = false;
@@ -62,7 +65,9 @@ async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: B
         // セッションが拒否した場合, 何もする必要はない: ウインドウは開いたままになる.
         onClose={(id) => session.send({ body: { $case: 'closeWindow', value: { windowId: id } } })}
         onReady={onReady}
-      />,
+      >
+        <Launches store={launches} />
+      </Desktop>,
     );
   });
   screen.finish();
