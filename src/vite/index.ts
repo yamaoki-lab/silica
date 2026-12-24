@@ -68,7 +68,13 @@ function silicaConfig(packages: readonly string[]): Plugin {
           // Vite は node_modules 内の除外されたパッケージの依存関係を探索せず, そのまま配信する.
           // React と S2 の一部の依存関係は CommonJS であり, ブラウザはインポートできないため, silica がインポートするものをここに記載する.
           // `react` 自体は React プラグインによって追加される.
-          include: ['@react-spectrum/s2', '@react-spectrum/s2/icons/Close', '@internationalized/string', 'react-dom/client'],
+          include: [
+            '@react-spectrum/s2',
+            '@react-spectrum/s2/icons/Close',
+            '@react-spectrum/s2/illustrations/linear/Apps',
+            '@internationalized/string',
+            'react-dom/client',
+          ],
         },
         define: size === undefined ? undefined : { __SILICA_SESSION_WASM_SIZE__: JSON.stringify(size) },
         build,

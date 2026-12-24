@@ -22,7 +22,7 @@ const CONTROLS = [
 
 // ネイティブのタイトルバーと同じく, タイトルバーの中の操作できる要素の上で押した時は, ドラッグを始めずその要素に任せる.
 // タイトルバー自身とその外側は見ない. ウインドウの枠がフォーカスのために tabindex を持っても, ドラッグは止まらない.
-function isOnControl(target: EventTarget | null, handle: HTMLElement): boolean {
+export function isOnControl(target: EventTarget | null, handle: HTMLElement): boolean {
   if (!(target instanceof Element)) return false;
   const control = target.closest(CONTROLS);
   return control !== null && control !== handle && handle.contains(control);

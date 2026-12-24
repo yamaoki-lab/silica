@@ -33,6 +33,7 @@ export function DesktopSurface({ windowsRef, children }: { windowsRef?: Ref<HTML
 // 位置と大きさを持つ要素と枠を分けるのは, リサイズのつまみを枠の外にはみ出して置くため.
 const windowRoot = style({
   position: 'absolute',
+  pointerEvents: 'auto',
   top: 0,
   left: 0,
   borderRadius: 'lg',
@@ -129,13 +130,16 @@ export interface WindowFrameProps {
   title: string;
   isFrontmost: boolean;
   // ウインドウ全体 (枠とタイトルバーを含む) の大きさ.
-  width: number;
-  height: number;
+  // これがないと, ウインドウはコンテンツと同じ大きさになる.
+  width?: number;
+  height?: number;
   zIndex: number;
   // コンテンツに届く前に, ウインドウ内のどこが押されても呼ばれる.
   onPress?: () => void;
   // 閉じるボタンが押されたときに呼ばれる. これがない場合, ウインドウには閉じるボタンがない.
   onClose?: () => void;
+  // 押せない閉じるボタンを表示する.
+  isCloseDisabled?: boolean;
   // 位置は view が transform で当てるので, 一番外の要素を渡す.
   rootRef?: Ref<HTMLDivElement>;
   // ドラッグを受ける要素.
@@ -155,6 +159,7 @@ export function WindowFrame({
   zIndex,
   onPress,
   onClose,
+  isCloseDisabled = false,
   rootRef,
   titleBarRef,
   resizeHandlesRef,
@@ -166,9 +171,9 @@ export function WindowFrame({
     <div ref={rootRef} className={isFrontmost ? windowRoot : `${windowRoot} ${blurredBackdrop}`} style={{ width, height, zIndex }} onPointerDownCapture={onPress}>
       <div className={frame({ isFrontmost })}>
         <div ref={titleBarRef} className={titleBar}>
-          {onClose !== undefined && (
+          {(onClose !== undefined || isCloseDisabled) && (
             <div className={closeButtonArea({ isFrontmost })}>
-              <ActionButton size="S" isQuiet aria-label={strings.format('close')} onPress={onClose}>
+              <ActionButton size="S" isQuiet aria-label={strings.format('close')} isDisabled={isCloseDisabled} onPress={onClose}>
                 <Close />
               </ActionButton>
             </div>

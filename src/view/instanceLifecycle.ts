@@ -4,6 +4,7 @@ import type { Session } from '../session/index.ts';
 import type { AppDeclaration, AppHandlers, InstanceId, OpenRequest, WindowContent, WindowId } from './app.ts';
 import { defaultAppHandlers, normalizeAppHandlers } from './appHandlers.ts';
 import type { AppStorage } from './appStorage.ts';
+import type { LaunchProgress, LaunchStore } from './launchStore.ts';
 
 interface PendingOpen {
   request: OpenRequest;
@@ -14,6 +15,8 @@ interface Instance {
   id: InstanceId;
   applicationId: string;
   handlers: AppHandlers;
+  // 最初のウインドウが開くまでユーザに表示するもの.
+  progress: LaunchProgress;
   pendingOpens: PendingOpen[] | undefined;
   windowCount: number;
   openedWindow: boolean;
@@ -27,6 +30,7 @@ export function createLauncher(
   session: Session,
   contents: Map<WindowId, WindowContent>,
   storageFor: (applicationId: string) => AppStorage,
+  launches: Pick<LaunchStore, 'begin'>,
   report: ReportError = (message, error) => console.error(message, error),
 ): (app: AppDeclaration, request?: OpenRequest) => Promise<void> {
   const instances = new Map<number, Instance>();
@@ -42,6 +46,7 @@ export function createLauncher(
         windowOwners.set(window.id, instance);
         instance.windowCount++;
         instance.openedWindow = true;
+        instance.progress.finish();
         break;
       }
       case 'windowClosed': {
@@ -146,6 +151,7 @@ export function createLauncher(
       id: instanceId,
       applicationId: app.id,
       handlers: defaultAppHandlers,
+      progress: launches.begin(app),
       pendingOpens,
       windowCount: 0,
       openedWindow: false,
@@ -185,6 +191,7 @@ export function createLauncher(
       report(`アプリケーション ${app.id} を起動できなかった`, error);
       if (instance.windowCount === 0) terminate(instance);
     } finally {
+      instance.progress.finish();
       // 配信中に行われたリクエストが自分の順番を待てるよう, すべてのリクエストが配信されるまでキューを保持する.
       for (const { request, resolve } of pendingOpens) {
         reopen(instance, request);
