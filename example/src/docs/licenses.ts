@@ -26,6 +26,8 @@ export async function showLicenses(el: HTMLElement, open: (license: License) => 
     group('セッションの wasm', async () => sessionLicenses(await read(new URL('session-licenses.txt', base)))),
     group('ドキュメント生成器', async () => [
       { name: 'TypeDoc', identifier: 'Apache-2.0', site: 'https://typedoc.org/', text: await read(new URL('api/assets/LICENSE', base)) },
+      // その検索機能は TypeDoc が書き出すスクリプトの一部である.
+      { name: 'lunr', identifier: 'MIT', site: 'https://lunrjs.com/', text: await read(new URL('api/assets/LICENSE-lunr', base)) },
     ]),
   ])
   const list = add(el, 'div', listStyle)

@@ -1,7 +1,7 @@
 import { mount } from 'silica'
-import { beforeAll, expect, test, vi } from 'vitest'
+import { beforeAll, expect, onTestFinished, test, vi } from 'vitest'
 import start from './app.ts'
-import { sessionLicenses } from './licenses.ts'
+import { sessionLicenses, showLicenses } from './licenses.ts'
 import { showPage } from './page.ts'
 
 // TypeDoc の新しいバージョンが気付かれないままウインドウを壊してしまわないよう, docs/api が生成したページを表示する.
@@ -29,6 +29,17 @@ const isFront = (title: string) => windowOf(title)!.contains(document.elementFro
 function centerOf(el: Element): [number, number] {
   const { left, top, width, height } = el.getBoundingClientRect()
   return [left + width / 2, top + height / 2]
+}
+
+// ウインドウなしの独立したページ. 高さ 200 px のウインドウはスクロールする.
+async function show(path: string) {
+  const el = document.createElement('div')
+  el.style.cssText = 'height: 200px'
+  document.body.append(el)
+  onTestFinished(() => el.remove())
+  const { scrollTo } = await showPage(el, new URL(path, root), root)
+  const page = pageIn(el)!
+  return { scrollTo, page, shadow: page.getRootNode() as ShadowRoot }
 }
 
 beforeAll(async () => {
@@ -61,11 +72,64 @@ test('ページが閉じられたウインドウは再び開く', async () => {
   await pageOf('silica/vite')
 })
 
+test.each(['api/md/README.md', 'other.html'])('ページ以外へのリンクはブラウザが開く: %s', async (path) => {
+  const page = await pageOf('silica')
+  const link = document.createElement('a')
+  link.href = new URL(`/${path}`, location.href).href
+  page.append(link)
+  const windows = document.querySelectorAll('[aria-label="ウインドウを閉じる"]').length
+  const isHandled = new Promise((resolve) => {
+    document.addEventListener('click', (event) => {
+      resolve(event.defaultPrevented)
+      // テストのページにとどまる.
+      event.preventDefault()
+    }, { once: true })
+  })
+  link.click()
+  link.remove()
+  expect(await isHandled).toBe(false)
+  expect(document.querySelectorAll('[aria-label="ウインドウを閉じる"]')).toHaveLength(windows)
+})
+
+test('ページ内の一部へのリンクはそこへスクロールし, その周りのセクションを開く', async () => {
+  const { page, shadow, scrollTo } = await show('interfaces/silica.AppContext.html')
+  for (const details of page.querySelectorAll('details')) details.open = false
+  const target = shadow.getElementById('openwindow')!
+  expect(target.checkVisibility()).toBe(false)
+  scrollTo('openwindow')
+  expect(target.checkVisibility()).toBe(true)
+  await expect.poll(() => Math.abs(target.getBoundingClientRect().top - page.getBoundingClientRect().top)).toBeLessThan(2)
+})
+
+test('TypeDoc のスタイルとアイコンが shadow root 内で機能する', async () => {
+  const { shadow } = await show('modules/silica.html')
+  const rules = shadow.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.cssText).join('\n')
+  expect(rules).toContain(':host')
+  // ウインドウにメニューはない.
+  expect(rules.match(/(?<!\.has-menu )(:root|\bbody\b)[^;{}]*\{/g)).toBeNull()
+  const icons = [...shadow.querySelectorAll('use')].map((icon) => icon.getAttribute('href') ?? '')
+  expect(icons.length).toBeGreaterThan(0)
+  expect(icons.filter((href) => !href.startsWith(`${root.href}assets/icons.svg#`))).toEqual([])
+  const requested = performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => name.includes('icons.svg'))
+  expect(requested.filter((name) => !name.startsWith(root.href))).toEqual([])
+})
+
 test('ライセンスは一覧で開き, 各ライセンスは専用のウインドウを持つ', async () => {
   await follow('silica', 'ライセンス')
-  const button = await vi.waitFor(() => [...(windowOf('ライセンス')?.querySelectorAll('button') ?? [])].find((el) => el.textContent === 'TypeDoc') ?? expect.fail('no TypeDoc'))
-  button.click()
-  await vi.waitFor(() => expect(windowOf('TypeDoc')?.querySelector('pre')?.textContent).toContain('Apache License'))
+  for (const [name, text] of [['TypeDoc', 'Apache License'], ['lunr', 'Permission is hereby granted']] as const) {
+    const button = await vi.waitFor(() => [...(windowOf('ライセンス')?.querySelectorAll('button') ?? [])].find((el) => el.textContent === name) ?? expect.fail(`${name} がありません`))
+    button.click()
+    await vi.waitFor(() => expect(windowOf(name)?.querySelector('pre')?.textContent).toContain(text))
+  }
+  expect(windowOf('TypeDoc')).toBeDefined()
+})
+
+test('ライセンスが欠けている理由が一覧に表示される', async () => {
+  const el = document.createElement('div')
+  await showLicenses(el, () => {})
+  // この 2 つのファイルがあるのは公開ページだけである.
+  expect(el.textContent).toContain('/licenses.json が見つかりません')
+  expect(el.textContent).toContain('/session-licenses.txt が見つかりません')
 })
 
 test('セッションのライセンスはパッケージごとに分割される', () => {

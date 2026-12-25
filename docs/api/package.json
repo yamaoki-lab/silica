@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "typedoc && cp node_modules/typedoc/LICENSE ../../example/public/api/assets/"
+    "build": "typedoc && cp node_modules/typedoc/LICENSE ../../example/public/api/assets/ && cp node_modules/typedoc/../lunr/LICENSE ../../example/public/api/assets/LICENSE-lunr"
   },
   "devDependencies": {
     "typedoc": "^0.28.20",
