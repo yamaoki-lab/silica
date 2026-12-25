@@ -124,6 +124,7 @@ const contentArea = style({
 // iframe 内の押下はページにイベントを送らないため, ウインドウが背面のままになってしまう.
 // そのため, 背面のウインドウの iframe はポインタを受け取らず, 最初の押下はウインドウを前面に出すだけにする.
 // その他のコンテンツはすべての押下を受け取る. この指定は shadow root 内の iframe には効かない.
+// ルートに設定する: 変更時に React がクラス全体を書き換えるためであり, アプリケーションがコンテンツに独自のクラスを追加することがある.
 const contentBehind = css('& iframe { pointer-events: none; }');
 
 export interface WindowFrameProps {
@@ -168,7 +169,7 @@ export function WindowFrame({
 }: WindowFrameProps) {
   const strings = usePassionStrings();
   return (
-    <div ref={rootRef} className={isFrontmost ? windowRoot : `${windowRoot} ${blurredBackdrop}`} style={{ width, height, zIndex }} onPointerDownCapture={onPress}>
+    <div ref={rootRef} className={isFrontmost ? windowRoot : `${windowRoot} ${blurredBackdrop} ${contentBehind}`} style={{ width, height, zIndex }} onPointerDownCapture={onPress}>
       <div className={frame({ isFrontmost })}>
         <div ref={titleBarRef} className={titleBar}>
           {(onClose !== undefined || isCloseDisabled) && (
@@ -180,7 +181,7 @@ export function WindowFrame({
           )}
           <span className={titleText({ isFrontmost })}>{title}</span>
         </div>
-        <div ref={contentRef} className={isFrontmost ? contentArea : `${contentArea} ${contentBehind}`}>
+        <div ref={contentRef} className={contentArea}>
           {children}
         </div>
       </div>

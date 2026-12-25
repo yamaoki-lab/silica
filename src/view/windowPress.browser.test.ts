@@ -37,6 +37,7 @@ beforeAll(async () => {
         button.style.cssText = 'width: 100%; height: 100%;';
         // イベントを自身にとどめるコンテンツ.
         button.addEventListener('pointerdown', (event) => event.stopPropagation());
+        target.classList.add('from-the-application');
         for (const type of ['mousedown', 'click']) button.addEventListener(type, () => onContentPress(type));
         target.append(button);
       },
@@ -107,4 +108,13 @@ test('前面のウインドウだけが前面として描画される', async ()
   await expect.poll(() => look('plain')).toMatchObject({ opacity: '1', backdrop: 'none' });
   expect(look('iframe 1')).toMatchObject({ opacity: '0.9', backdrop: 'blur(64px)' });
   expect(look('iframe 1').title).not.toBe(look('plain').title);
+});
+
+test('別のウインドウが前面に来ても, アプリケーションがコンテンツに追加したクラスが残る', async () => {
+  for (const title of ['plain', 'iframe 1', 'plain']) {
+    await press(title, 'content');
+    await expect.poll(topmost).toBe(title);
+    await expect.poll(() => getComputedStyle(roots.get(title)!.firstElementChild!).opacity).toBe('1');
+    expect(roots.get('plain')!.querySelector('.from-the-application')).not.toBeNull();
+  }
 });
