@@ -1,0 +1,8 @@
+.page { box-sizing: border-box; height: 100%; margin: 0; padding: 24px; overflow: auto; font: inherit; color: inherit; }
+@media (prefers-reduced-motion: no-preference) { .page { scroll-behavior: smooth; } }
+.page { --s2-heading: calc(1em * pow(1.125, 3)); --s2-heading-sm: calc(1em * pow(1.125, 2)); --s2-heading-xs: calc(1em * 1.125); }
+h1 { font-size: var(--s2-heading); }
+h2 { font-size: var(--s2-heading-sm); }
+h3 { font-size: var(--s2-heading-xs); }
+/* タイトルバーにそのページがどこに属するかを表示する. */
+.tsd-breadcrumb { display: none; }

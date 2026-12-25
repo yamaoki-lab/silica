@@ -1,4 +1,5 @@
 // パッケージが "." からエクスポートするもの: エントリ (mount) とアプリケーションとの契約.
+// @module silica
 export type { Splash } from './boot/splash.ts';
 export type {
   AppContext,

@@ -1,0 +1,2 @@
+/* README には独自のタイトルがある. */
+.tsd-page-title:has(+ .tsd-typography > h1) { display: none; }

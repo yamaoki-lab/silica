@@ -1,0 +1,14 @@
+{
+  "name": "silica-api-docs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "typedoc && cp node_modules/typedoc/LICENSE ../../example/public/api/assets/"
+  },
+  "devDependencies": {
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}
