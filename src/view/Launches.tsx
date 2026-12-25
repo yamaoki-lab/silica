@@ -143,6 +143,7 @@ function FailureDialog({ app, error, onClose, onReopen, center, ...rest }: Failu
 }
 
 // 要素を中央付近に配置し, サイズが変わるたびに配置し直す.
+// ユーザが移動させた時と同様に, デスクトップが小さくなっても手の届く範囲に残る.
 // `once`: 詳細を開いたときにダイアログの上端が動いてはならない.
 function usePlacement({ step, center, rootRef }: PlacedProps, once = false) {
   useLayoutEffect(() => {
@@ -150,18 +151,23 @@ function usePlacement({ step, center, rootRef }: PlacedProps, once = false) {
     const layer = root?.parentElement;
     const view = root?.ownerDocument.defaultView;
     if (!root || !layer || !view) return;
+    let isPlaced = false;
     const place = () => {
+      const { offsetWidth: width, offsetHeight: height } = root;
       // デスクトップが非表示になっているか, スプラッシュが自身を削除した.
-      if (root.offsetWidth === 0 || root.offsetHeight === 0) return false;
-      const { x, y } = center.current ?? { x: layer.clientWidth / 2 + step * CASCADE_STEP, y: layer.clientHeight / 2 + step * CASCADE_STEP };
-      moveTo(root, { x: x - root.offsetWidth / 2, y: Math.max(0, y - root.offsetHeight / 2) });
-      return true;
+      if (width === 0 || height === 0) return;
+      isPlaced = true;
+      const desktop = { width: layer.clientWidth, height: layer.clientHeight };
+      const { x, y } = center.current ?? { x: desktop.width / 2 + step * CASCADE_STEP, y: desktop.height / 2 + step * CASCADE_STEP };
+      moveTo(root, computeMovedPosition({ x: x - width / 2, y: y - height / 2 }, width, desktop, 0, 0));
     };
-    if (place() && once) return;
-    const observer = new view.ResizeObserver(() => {
-      if (place() && once) observer.disconnect();
+    place();
+    const observer = new view.ResizeObserver((changes) => {
+      if (once && isPlaced && changes.every(({ target }) => target === root)) return;
+      place();
     });
     observer.observe(root);
+    observer.observe(layer);
     return () => observer.disconnect();
   }, [step, center, rootRef, once]);
 }
