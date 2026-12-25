@@ -35,6 +35,11 @@ export interface AppDeclaration {
    */
   readonly files?: readonly AppFile[];
   /**
+   * ファイルの読み込みがバーのどれくらいを占めるか (0 から 1 まで).
+   * 起動関数が `reportProgress` で残りを動かす. これがない場合, 読み込みがバー全体を占める.
+   */
+  readonly loadShare?: number;
+  /**
    * アプリケーションの起動中に, 汎用表示の代わりに画面の中央に表示される.
    * silica はアプリケーションを起動する前にこれを読み込むため, 製品のスプラッシュ画面と同様の `Splash` として, 独立した小さなモジュールにしなければならない.
    */
@@ -72,6 +77,11 @@ export interface AppContext {
    * モーダルウインドウにブロックされている場合など, 前面に出せないときは例外を投げる.
    */
   bringWindowToFront(id: WindowId): void;
+  /**
+   * `loadShare` が残したバーの部分に, 最初のウインドウまでの処理がどれくらい終わったかを 0 から 1 までで表示する.
+   * ブラウザは起動関数が何かを待っている間だけバーを描画するため, 長い計算は分割する必要がある.
+   */
+  reportProgress(fraction: number): void;
   /**
    * アプリケーションのスプラッシュを非表示にする.
    * これを呼ばない場合, 最初のウインドウが開くか起動関数が終了したときに消える.
