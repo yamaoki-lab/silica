@@ -25,6 +25,7 @@ describe('loadPage', () => {
   test.skipIf(server.browser === 'webkit')('バーを最後まで進め, 各ファイルを 1 回ずつダウンロードする', async () => {
     const visit = await commands.visitBootPage({ cache: 'immutable' });
     expect(visit.page.position).toBe('100');
+    expect(visit.page.keepsFiles).toBe('true');
     expect(timesSent(visit, /\.css$/)).toEqual([1]);
     expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
   });
@@ -32,6 +33,7 @@ describe('loadPage', () => {
   test('ブラウザがファイルを保持しない場合は最初のスタイルシートだけを 2 回ダウンロードする', async () => {
     const visit = await commands.visitBootPage({ cache: 'no-store' });
     expect(visit.page.position).toBe('null');
+    expect(visit.page.keepsFiles).toBe('false');
     expect(timesSent(visit, /\.css$/)).toEqual([2]);
     expect(timesSent(visit, /\.(js|wasm)$/)).toEqual(onceEach);
   });

@@ -4,6 +4,7 @@
 // @module silica/vite
 import { statSync } from 'node:fs';
 import type { Plugin, UserConfig } from 'vite';
+import { silicaAppFiles } from './app-files.ts';
 import { type BootOptions, silicaBoot, silicaVersion } from './boot.ts';
 import { silicaBootLoader } from './boot-loader.ts';
 import { silicaJapaneseFonts } from './japanese-fonts.ts';
@@ -40,6 +41,7 @@ export default function silica(options: SilicaOptions = {}): Plugin[] {
     silicaConfig(packages),
     ...silicaBoot(options.boot),
     silicaBootLoader(options.splash),
+    silicaAppFiles(),
   ];
 }
 

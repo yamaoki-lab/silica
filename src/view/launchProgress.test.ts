@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { loadSession } from '../session/index.ts';
 import { type AppContext, type AppDeclaration, type AppStart, defineAppStart, type WindowId } from './app.ts';
+import type { AppFiles } from './appFiles.ts';
 import { defaultAppHandlers } from './appHandlers.ts';
 import { createLauncher } from './instanceLifecycle.ts';
 import { toApplications, toLaunchEntries } from './launch.ts';
@@ -12,17 +13,18 @@ const wasm = readFileSync(new URL('../session/session.wasm', import.meta.url));
 
 afterEach(() => vi.restoreAllMocks());
 
-async function scenario(start: (context: AppContext) => unknown) {
-  const app: AppDeclaration = { id: 'yamaoki.test.app', name: 'App', load: vi.fn(async () => ({ default: start as AppStart })) };
+async function scenario(start: (context: AppContext) => unknown, files?: AppDeclaration['files']) {
+  const app: AppDeclaration = { id: 'yamaoki.test.app', name: 'App', load: vi.fn(async () => ({ default: start as AppStart })), files };
   const session = await loadSession(new Response(wasm), { applications: toApplications(toLaunchEntries([app])) });
-  const progress = { finish: vi.fn(), fail: vi.fn<(failure: LaunchFailure) => void>() };
+  const progress = { progress: vi.fn(), finish: vi.fn(), fail: vi.fn<(failure: LaunchFailure) => void>() };
   const begin = vi.fn((_app: AppDeclaration) => progress);
+  const load = vi.fn<AppFiles['load']>(async () => {});
   const closed: number[] = [];
   session.subscribe(({ body }) => {
     if (body?.$case === 'windowClosed') closed.push(body.value.windowId);
   });
-  const launch = createLauncher(session, new Map(), vi.fn(), { begin }, vi.fn());
-  return { app, launch: () => launch(app), begin, progress, closed };
+  const launch = createLauncher(session, new Map(), vi.fn(), { begin }, { load }, vi.fn());
+  return { app, launch: () => launch(app), begin, load, progress, closed };
 }
 
 test('起動関数が終了する前でも, 最初のウインドウが開いたときに表示が消える', async () => {
@@ -87,4 +89,26 @@ test('起動できなかったアプリケーションは, 再び開かれたと
   await vi.waitFor(() => expect(app.load).toHaveBeenCalledTimes(2));
   expect(closed).toEqual([window]);
   expect(progress.fail).toHaveBeenCalledOnce();
+});
+
+test('アプリケーションのファイルがインポートの前に読み込まれる', async () => {
+  const files = [{ url: '/app.js', size: 1 }];
+  const { app, launch, load, progress } = await scenario(() => defaultAppHandlers, files);
+  load.mockImplementationOnce(async (_files, onProgress) => {
+    onProgress(0.5);
+    expect(app.load).not.toHaveBeenCalled();
+  });
+  await launch();
+  expect(load.mock.calls[0]?.[0]).toBe(files);
+  expect(progress.progress.mock.calls).toEqual([[0.5]]);
+  expect(app.load).toHaveBeenCalledOnce();
+});
+
+test('ファイルの 1 つが読み込めない場合, アプリケーションはインポートされない', async () => {
+  const { app, launch, load, progress } = await scenario(() => defaultAppHandlers, []);
+  const error = new Error('Could not load /app.js');
+  load.mockRejectedValueOnce(error);
+  await launch();
+  expect(progress.fail.mock.calls[0]?.[0].error).toBe(error);
+  expect(app.load).not.toHaveBeenCalled();
 });

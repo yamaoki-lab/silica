@@ -6,6 +6,7 @@ import { type BootScreen, bootScreen } from '../boot/screen.ts';
 import { loadSession } from '../session/index.ts';
 import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
 import type { MountOptions, WindowContent, WindowId } from './app.ts';
+import { AppFiles, keepsFiles } from './appFiles.ts';
 import { AppSplashes } from './appSplashes.ts';
 import { createAppStorage } from './appStorage.ts';
 import { Desktop } from './Desktop.tsx';
@@ -50,7 +51,8 @@ async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: B
   followSession(session, store, titles, contents);
   const front = followFrontWindow(session, store);
   const launches = new LaunchStore(splashes);
-  const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage), launches);
+  const files = new AppFiles(el.ownerDocument, keepsFiles(view));
+  const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage), launches, files);
 
   await new Promise<void>((resolve, reject) => {
     let ready = false;

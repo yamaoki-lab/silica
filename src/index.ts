@@ -5,6 +5,7 @@ export type {
   AppContext,
   AppDeclaration,
   AppEntry,
+  AppFile,
   AppName,
   AppStart,
   InstanceId,

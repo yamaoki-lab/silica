@@ -63,3 +63,26 @@ test('最初のウインドウが開いた後でも失敗が表示される', ()
   progress.fail(failure);
   expect(store.get()).toMatchObject([{ failure, isLeaving: false }]);
 });
+
+test('遅れて届いたスプラッシュは, その時点で読み込まれている量から始まる', async () => {
+  const create = vi.fn<(app: AppDeclaration, fraction: number | undefined) => Splash | undefined>();
+  const loading = Promise.withResolvers<void>();
+  const store = new LaunchStore({ create, load: () => loading.promise });
+  const progress = store.begin(app);
+  progress.progress(0.25);
+  expect(store.get()).toMatchObject([{ fraction: 0.25 }]);
+  const splash = splashOf();
+  create.mockReturnValueOnce(splash);
+  loading.resolve();
+  await vi.waitFor(() => expect(store.get()).toMatchObject([{ splash }]));
+  expect(create).toHaveBeenLastCalledWith(app, 0.25);
+  progress.progress(0.5);
+  expect(splash.progress).toHaveBeenCalledWith(0.5);
+});
+
+test('どれくらい読み込まれたかを表示できないスプラッシュは, 汎用の表示に置き換わる', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const store = scenario(() => splashOf({ progress: () => { throw new Error('Splash failed'); } }));
+  store.begin(app).progress(0.5);
+  expect(store.get()).toMatchObject([{ splash: undefined, fraction: 0.5 }]);
+});
