@@ -112,3 +112,16 @@ test('ファイルの 1 つが読み込めない場合, アプリケーション
   expect(progress.fail.mock.calls[0]?.[0].error).toBe(error);
   expect(app.load).not.toHaveBeenCalled();
 });
+
+test('アプリケーションは起動中にバーの残りを動かせる', async () => {
+  const { app, launch, load, progress } = await scenario(({ reportProgress }) => {
+    for (const fraction of [0, 0.5, 2]) reportProgress(fraction);
+    return defaultAppHandlers;
+  }, []);
+  Object.assign(app, { loadShare: 0.5 });
+  load.mockImplementationOnce(async (_files, onProgress) => {
+    for (const fraction of [undefined, 0.5, 1]) onProgress(fraction);
+  });
+  await launch();
+  expect(progress.progress.mock.calls).toEqual([[undefined], [0.25], [0.5], [0.5], [0.75], [1]]);
+});

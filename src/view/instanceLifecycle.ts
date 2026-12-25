@@ -161,8 +161,11 @@ export function createLauncher(
       terminating: false,
     };
     instances.set(instanceId, instance);
+    const { loadShare = 1 } = app;
     try {
-      if (app.files !== undefined) await files.load(app.files, instance.progress.progress);
+      if (app.files !== undefined) {
+        await files.load(app.files, (fraction) => instance.progress.progress(fraction === undefined ? undefined : fraction * loadShare));
+      }
       if (instance.terminating) return;
       const { default: start } = await app.load();
       if (instance.terminating) return;
@@ -189,6 +192,7 @@ export function createLauncher(
           }
         },
         bringWindowToFront: (windowId) => sendDone({ body: { $case: 'bringWindowToFront', value: { windowId } } }),
+        reportProgress: (fraction) => instance.progress.progress(loadShare + (1 - loadShare) * Math.min(Math.max(fraction, 0), 1)),
         dismissSplash: () => instance.progress.finish(),
       });
       instance.handlers = normalizeAppHandlers(handlers, app.id);
