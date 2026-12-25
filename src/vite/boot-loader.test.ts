@@ -32,19 +32,19 @@ describe('silicaBootLoader', () => {
   });
 
   test('スプラッシュ画面がある場合にのみ, ページのファイルより前にそれを読み込む', async () => {
-    const page = String((await buildBootPage('./splash.ts')).get('index.html'));
+    const page = String((await buildBootPage({ splash: './splash.ts' })).get('index.html'));
     expect(page).toMatch(/\[`\.\/assets\/splash-[^`]+\.js`\]/);
     expect(page).not.toMatch(/url:`[^`]*splash-/);
     expect(html).not.toContain('customElements');
   });
 
   test('スタイルがページ全体に適用されてしまうスプラッシュ画面を拒否する', async () => {
-    await expect(buildBootPage('./styled.ts')).rejects.toThrow('?inline');
+    await expect(buildBootPage({ splash: './styled.ts' })).rejects.toThrow('?inline');
   });
 
   test('ファイルが届く前に起動画面を表示するため, index.html を小さく保つ', () => {
     // これだけの量を受信すればブラウザはバーを描画できる.
     expect(gzipSync(html.slice(0, html.indexOf('<div role="alert"'))).length).toBeLessThan(1024);
-    expect(gzipSync(html).length).toBeLessThan(2560);
+    expect(gzipSync(html).length).toBeLessThan(2624);
   });
 });

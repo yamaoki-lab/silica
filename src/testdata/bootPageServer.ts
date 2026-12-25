@@ -11,6 +11,7 @@ export interface BootPageOptions {
   // `vary` は `immutable` と同様にファイルを保持しつつ, `Vary: Origin` も送信する.
   readonly cache: 'immutable' | 'vary' | 'no-store';
   // サーバが持っていないファイル: スタイルシート, エントリ, またはスプラッシュ画面.
+  // ページを開き直した時にはサーバにそれがある.
   readonly missing?: 'css' | 'js' | 'splash';
   // スプラッシュ画面を持つページを開く.
   readonly splash?: boolean;
@@ -32,13 +33,22 @@ const preloadLogo: Plugin = {
   },
 };
 
-export async function buildBootPage(splash?: string): Promise<Map<string, string | Uint8Array>> {
+// サーバが送るページでは, これがないインラインスクリプトは実行されない.
+const nonce = 'boot-page';
+
+export interface BootPageBuild {
+  readonly splash?: string;
+  readonly cspNonce?: string;
+}
+
+export async function buildBootPage({ splash, cspNonce }: BootPageBuild = {}): Promise<Map<string, string | Uint8Array>> {
   const result = await build({
     root: fileURLToPath(new URL('./bootPage', import.meta.url)),
     configFile: false,
     // /boot-page/ 以下のすべてのパスで動作するよう, 相対 URL にする.
     base: './',
     logLevel: 'warn',
+    html: { cspNonce },
     build: {
       write: false,
       assetsInlineLimit: 0,
@@ -63,12 +73,12 @@ export function bootPageServer(): Plugin {
         if (path === 'sent') return void response.end(JSON.stringify(counts));
         try {
           const [cache, missing = '', splash] = visit.split('_');
-          const files = pages.get(splash) ?? buildBootPage(splash === 'true' ? './splash.ts' : undefined);
+          const files = pages.get(splash) ?? buildBootPage({ splash: splash === 'true' ? './splash.ts' : undefined, cspNonce: nonce });
           pages.set(splash, files);
           const name = path === '' ? 'index.html' : path;
           const body = (await files).get(name);
           const isMissing = missing in missingFile && missingFile[missing as keyof typeof missingFile].test(name);
-          if (body === undefined || isMissing) return void response.writeHead(404).end();
+          if (body === undefined || (isMissing && counts['index.html'] === 1)) return void response.writeHead(404).end();
           counts[name] = (counts[name] ?? 0) + 1;
           const immutable = cache !== 'no-store' && name !== 'index.html';
           // Vite は `Vary: Origin` を付ける. Chrome はモジュールには `Origin` を送るが `fetch` には送らないため, ファイルを再ダウンロードしてしまう.
@@ -76,6 +86,7 @@ export function bootPageServer(): Plugin {
           else response.setHeader('Vary', 'Origin');
           response.writeHead(200, {
             'Content-Type': types[name.split('.').at(-1) ?? ''] ?? 'application/octet-stream',
+            'Content-Security-Policy': `script-src 'self' 'nonce-${nonce}'`,
             'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-store',
           });
           response.end(body);
@@ -91,10 +102,12 @@ export type BootPageVisit = {
   // main.ts が <html> に書き込んだ内容. ページが起動しなかった場合は空.
   page: Record<string, string>;
   // CSS ピクセル単位でのアイコンのサイズ.
-  icon: { width: number; height: number };
+  icon: { width: number; height: number; opacity: string };
   // ページが起動しなかった場合に, ユーザに表示されるエラーとバーのアニメーション.
   failure?: string;
   animation?: string;
+  // ユーザがページを再読み込みするボタンを押した後に main.ts が書き込んだ内容.
+  reloaded?: Record<string, string>;
   // 各ファイルが送られた回数.
   sent: Record<string, number>;
 };
@@ -116,13 +129,17 @@ export const visitBootPage: BrowserCommand<[options: BootPageOptions]> = async (
       failure = await visit.getByRole('dialog').locator('pre').innerText();
       animation = await visit.evaluate<string>('getComputedStyle(document.querySelector("#silica-boot i")).animationName');
     }
-    return {
+    const result = {
       failure,
       animation,
-      icon: await visit.evaluate('(async () => { const icon = document.querySelector("#silica-boot img"); await icon.decode(); return { width: icon.width, height: icon.height }; })()'),
+      icon: await visit.evaluate<BootPageVisit['icon']>('(async () => { const icon = document.querySelector("#silica-boot img"); await icon.decode(); return { width: icon.width, height: icon.height, opacity: icon.style.opacity }; })()'),
       page: await visit.evaluate<Record<string, string>>('({ ...document.documentElement.dataset })'),
       sent: await (await visitor.request.get(`${url}sent`)).json(),
     };
+    if (missing === undefined) return result;
+    await visit.getByRole('dialog').getByRole('button', { name: '再読み込み' }).click();
+    await visit.waitForSelector('html[data-parts]', { state: 'attached', timeout: 10_000 });
+    return { ...result, reloaded: await visit.evaluate<Record<string, string>>('({ ...document.documentElement.dataset })') };
   } finally {
     await visitor.close();
   }

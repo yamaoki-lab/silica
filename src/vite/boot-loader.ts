@@ -1,12 +1,12 @@
 // ページ自身のファイルを読み込むタグを, それらを読み込んで起動画面に進捗を表示するスクリプトに置き換える (#13).
 // ビルド専用: 開発サーバはサイズが事前に分からない小さなファイルを多数配信する.
 import { posix, resolve } from 'node:path';
-import { type IndexHtmlTransformContext, minifySync, type Plugin, type ResolvedConfig } from 'vite';
-import { bootElementId } from '../boot/ids.ts';
+import type { IndexHtmlTransformContext, Plugin, ResolvedConfig } from 'vite';
 import { type BootFile, type BootFiles, loadPage } from '../boot/loader.ts';
 import { bootScreen } from '../boot/screen.ts';
 import { showSplash } from '../boot/splash.ts';
 import { sizeOf } from './bundle.ts';
+import { bootElementSource, inlineScript } from './inline-script.ts';
 import { sessionWasmPath } from './sessionWasm.ts';
 
 // `splash` は製品のルートからのスプラッシュ画面のパスである.
@@ -35,17 +35,16 @@ export function silicaBootLoader(splash?: string): Plugin {
       // Vite はこの前にビルド済みファイル用のタグを追加する.
       order: 'post',
       handler(html, context) {
-        const script = (source: string) => [{ tag: 'script', children: inlineScript(source), injectTo: 'body' as const }];
         if (context.bundle === undefined) {
           // スプラッシュ画面のみ: ページ自体は独自に読み込まれる.
-          return splash === undefined ? html : { html, tags: script(splashSource([posix.join(config.base, splash)])) };
+          return splash === undefined ? html : { html, tags: [inlineScript(splashSource([posix.join(config.base, splash)]))] };
         }
         const taken = takeFiles(html, context, config.root);
         if (taken === undefined) return html;
         const load = `(${loadPage})(document,${screenSource},${JSON.stringify(taken.files)},(url)=>import(url))`;
-        if (splash === undefined) return { html: taken.html, tags: script(load) };
+        if (splash === undefined) return { html: taken.html, tags: [inlineScript(load)] };
         const urls = splashFiles(splashName, context.bundle).map((name) => taken.base + name);
-        return { html: taken.html, tags: script(`${splashSource(urls)}.then(()=>${load})`) };
+        return { html: taken.html, tags: [inlineScript(`${splashSource(urls)}.then(()=>${load})`)] };
       },
     },
   };
@@ -109,13 +108,5 @@ function splashFiles(name: string, bundle: NonNullable<IndexHtmlTransformContext
   return [...names];
 }
 
-const element = `document.getElementById(${JSON.stringify(bootElementId)})`;
-const screenSource = `(${bootScreen})(${element})`;
-const splashSource = (urls: readonly string[]) => `(${showSplash})(${element},${screenSource},${JSON.stringify(urls)},(url)=>import(url))`;
-
-function inlineScript(source: string): string {
-  const { code, errors } = minifySync('boot.js', source);
-  if (errors.length > 0) throw new Error(`起動スクリプトの minify に失敗しました: ${errors[0]?.message}`);
-  // このスクリプトは HTML にそのまま書き込まれる.
-  return code.replaceAll('</', '<\\/');
-}
+const screenSource = `(${bootScreen})(${bootElementSource})`;
+const splashSource = (urls: readonly string[]) => `(${showSplash})(${bootElementSource},${screenSource},${JSON.stringify(urls)},(url)=>import(url))`;

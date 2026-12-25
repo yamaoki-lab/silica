@@ -52,6 +52,8 @@ describe('loadPage', () => {
     const js = await commands.visitBootPage({ cache, missing: 'js' });
     expect(js.failure).toMatch(/\/index-[^/]+\.js/);
     expect(js.failure).toMatch(/silica \d+\.\d+\.\d+/);
+    // ボタンがページを再読み込みし, その時点ではサーバにそのファイルがある.
+    expect(js.reloaded?.parts).toBe('later');
   });
 });
 
@@ -80,6 +82,7 @@ describe('showSplash', () => {
 
 test('縦横比にかかわらずアイコンが指定した面積になる', async () => {
   const { icon } = await commands.visitBootPage({ cache: 'immutable' });
+  expect(icon.opacity).toBe('1');
   expect(icon.width / icon.height).toBeCloseTo(2, 1);
   expect(Math.abs(icon.width * icon.height - 72 * 72)).toBeLessThan(150);
 });
