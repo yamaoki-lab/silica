@@ -19,6 +19,7 @@ const start = defineAppStart(({ openWindow }) => {
   return { open: null, shouldTerminateAfterLastWindowClosed: null, cleanup: null };
 });
 
+const originalFetch = window.fetch.bind(window);
 let el: HTMLElement;
 beforeEach(() => {
   el = document.createElement('div');
@@ -31,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const autostart = (...apps: Pick<AppDeclaration, 'load' | 'splash'>[]) =>
+const autostart = (...apps: Pick<AppDeclaration, 'load' | 'files' | 'splash'>[]) =>
   mount(el, {
     apps: apps.map((app, i) => ({ app: { id: `yamaoki.test.app${i}`, name: { ja: `アプリ${i}`, en: `App ${i}` }, ...app }, autostart: true })),
   });
@@ -62,6 +63,22 @@ test('起動中のアプリケーションはウインドウが開くまで中�
   await expect.poll(() => status().length).toBe(1);
   expect(isOpened()).toBe(true);
   expect(centerOf(rootOf(status()[0]!))).toEqual(second);
+});
+
+test('バーにアプリケーションがどれくらい読み込まれたかが表示される', async () => {
+  let arrive!: (bytes: number) => void;
+  const body = new ReadableStream({ start: (stream) => void (arrive = (bytes) => stream.enqueue(new Uint8Array(bytes))) });
+  vi.spyOn(window, 'fetch').mockImplementation(async (url) => (String(url) === '/app.js' ? new Response(body) : originalFetch(url)));
+  performance.mark('silica-keeps-files');
+  await autostart({ load: () => new Promise(() => {}), files: [{ url: '/app.js', size: 200 }] });
+  performance.clearMarks('silica-keeps-files');
+  const position = () => status()[0]?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow');
+  await expect.poll(() => status().length).toBe(1);
+  expect(position()).toBeNull();
+  arrive(50);
+  await expect.poll(position).toBe('25');
+  arrive(100);
+  await expect.poll(position).toBe('75');
 });
 
 test('タイトルバーで移動できる', async () => {

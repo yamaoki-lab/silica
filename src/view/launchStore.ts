@@ -10,6 +10,8 @@ export interface Launch {
   readonly step: number;
   // 汎用表示の場合は undefined.
   readonly splash: Splash | undefined;
+  // アプリケーションがどれくらい読み込まれたか (0 から 1 まで), または不明な間は undefined.
+  readonly fraction: number | undefined;
   readonly failure: LaunchFailure | undefined;
   // 消え始めている. デスクトップはアニメーションの後に `remove` を呼び出す.
   readonly isLeaving: boolean;
@@ -21,6 +23,7 @@ export interface LaunchFailure {
 }
 
 export interface LaunchProgress {
+  readonly progress: (fraction: number | undefined) => void;
   // `fail` の後は何もしない: 失敗はユーザが閉じる.
   finish(): void;
   fail(failure: LaunchFailure): void;
@@ -48,15 +51,28 @@ export class LaunchStore {
     const used = new Set(this.#launches.map(({ step }) => step));
     let step = 0;
     while (used.has(step)) step++;
-    const splash = this.#splashes.create(app);
-    this.#set([...this.#launches, { key, app, step, splash, failure: undefined, isLeaving: false }]);
+    const splash = this.#splashes.create(app, undefined);
+    this.#set([...this.#launches, { key, app, step, splash, fraction: undefined, failure: undefined, isLeaving: false }]);
     const find = () => this.#launches.find((launch) => launch.key === key && launch.failure === undefined && !launch.isLeaving);
     if (splash === undefined && app.splash !== undefined) {
       void this.#splashes.load(app).then(() => {
-        if (find() !== undefined) this.#update(key, { splash: this.#splashes.create(app) });
+        const launch = find();
+        if (launch !== undefined) this.#update(key, { splash: this.#splashes.create(app, launch.fraction) });
       });
     }
     return {
+      progress: (fraction) => {
+        const launch = find();
+        if (launch === undefined) return;
+        try {
+          launch.splash?.progress(fraction);
+        } catch (error) {
+          // 汎用の表示が引き継ぐ.
+          console.error(`アプリケーション ${app.id} のスプラッシュが失敗しました`, error);
+          return this.#update(key, { fraction, splash: undefined });
+        }
+        this.#update(key, { fraction });
+      },
       finish: () => {
         if (find() !== undefined) this.leave(key);
       },

@@ -23,12 +23,12 @@ test('スプラッシュは 1 回だけ読み込まれ, 以降の起動ごとに
   const { splashes } = scenario();
   const splash = vi.fn(async () => ({ default: SplashElement }));
   const app = declare('app', splash);
-  expect(splashes.create(app)).toBeUndefined();
+  expect(splashes.create(app, undefined)).toBeUndefined();
   await Promise.all([splashes.load(app), splashes.load(app)]);
   expect(splash).toHaveBeenCalledOnce();
-  const first = splashes.create(app);
-  expect(first?.progress).toHaveBeenCalledWith(undefined);
-  expect(splashes.create(app)).not.toBe(first);
+  const first = splashes.create(app, 0.5);
+  expect(first?.progress).toHaveBeenCalledWith(0.5);
+  expect(splashes.create(app, undefined)).not.toBe(first);
 });
 
 test('アプリケーションはスプラッシュを共有できる', async () => {
@@ -36,7 +36,7 @@ test('アプリケーションはスプラッシュを共有できる', async ()
   const apps = ['first', 'second'].map((id) => declare(id, async () => ({ default: SplashElement })));
   await Promise.all(apps.map((app) => splashes.load(app)));
   expect(define).toHaveBeenCalledOnce();
-  expect(apps.map((app) => splashes.create(app))).toEqual([expect.any(TestSplash), expect.any(TestSplash)]);
+  expect(apps.map((app) => splashes.create(app, undefined))).toEqual([expect.any(TestSplash), expect.any(TestSplash)]);
   expect(report).not.toHaveBeenCalled();
 });
 
@@ -49,7 +49,7 @@ test('利用できるスプラッシュがないアプリケーションには�
   }));
   for (const app of [none, missing, broken]) {
     await splashes.load(app);
-    expect(splashes.create(app)).toBeUndefined();
+    expect(splashes.create(app, undefined)).toBeUndefined();
   }
   expect(report.mock.calls.map(([message]) => message)).toEqual([
     expect.stringContaining(missing.id),

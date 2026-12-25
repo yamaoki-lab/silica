@@ -23,7 +23,7 @@ async function scenario(...apps: AppDeclaration[]) {
   const session = await loadSession(new Response(wasm), { applications: toApplications(toLaunchEntries(apps)) });
   const report = vi.fn();
   const launches = new LaunchStore({ load: vi.fn(), create: vi.fn() });
-  const launch = createLauncher(session, new Map<WindowId, WindowContent>(), vi.fn(), launches, report);
+  const launch = createLauncher(session, new Map<WindowId, WindowContent>(), vi.fn(), launches, { load: vi.fn() }, report);
   const fronts: number[] = [];
   const ended: number[] = [];
   session.subscribe(({ body }) => {

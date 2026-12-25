@@ -23,7 +23,7 @@ export function Launches({ store }: { store: LaunchStore }) {
 }
 
 function LaunchDisplay({ launch, store }: { launch: Launch; store: LaunchStore }) {
-  const { key, app, step, splash, failure, isLeaving } = launch;
+  const { key, app, step, splash, fraction, failure, isLeaving } = launch;
   // ユーザが移動した位置, または画面の中央を表す undefined.
   const center = useRef<Point>(undefined);
   const splashRef = useRef<HTMLDivElement>(null);
@@ -47,7 +47,7 @@ function LaunchDisplay({ launch, store }: { launch: Launch; store: LaunchStore }
   return (
     <>
       {splash === undefined ? (
-        <GenericSplash app={app} step={step} center={center} hasFailed={failure !== undefined} rootRef={splashRef} />
+        <GenericSplash app={app} step={step} center={center} fraction={fraction} hasFailed={failure !== undefined} rootRef={splashRef} />
       ) : (
         <AppSplash splash={splash} step={step} center={center} rootRef={splashRef} />
       )}
@@ -103,11 +103,11 @@ interface PlacedProps {
   rootRef: RefObject<HTMLDivElement | null>;
 }
 
-function GenericSplash({ app, hasFailed, ...placed }: PlacedProps & { app: Launch['app']; hasFailed: boolean }) {
+function GenericSplash({ app, fraction, hasFailed, ...placed }: PlacedProps & Pick<Launch, 'app' | 'fraction'> & { hasFailed: boolean }) {
   const titleBarRef = useRef<HTMLDivElement>(null);
   usePlacement(placed);
   useMoving(placed, titleBarRef);
-  return <LaunchWindow name={app.name} hasFailed={hasFailed} rootRef={placed.rootRef} titleBarRef={titleBarRef} />;
+  return <LaunchWindow name={app.name} fraction={fraction} hasFailed={hasFailed} rootRef={placed.rootRef} titleBarRef={titleBarRef} />;
 }
 
 function AppSplash({ splash, ...placed }: PlacedProps & { splash: Splash }) {

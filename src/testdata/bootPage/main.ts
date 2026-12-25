@@ -11,4 +11,5 @@ const boot = document.querySelector('#silica-boot')?.checkVisibility();
 const margin = getComputedStyle(document.body).marginLeft;
 await (await fetch(sessionWasmUrl)).arrayBuffer();
 (await import('./later.ts')).addLater();
-Object.assign(document.documentElement.dataset, { position, splash, boot, margin, parts: loadedParts.join() });
+const keepsFiles = performance.getEntriesByName('silica-keeps-files', 'mark').length > 0;
+Object.assign(document.documentElement.dataset, { keepsFiles, position, splash, boot, margin, parts: loadedParts.join() });

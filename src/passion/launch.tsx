@@ -46,8 +46,14 @@ export interface LaunchWindowProps {
 // 間隔は起動画面のもの, パディングは狭い画面での S2 ダイアログのものに合わせている.
 const launching = style({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: 24 });
 
+export interface LaunchingProps extends LaunchWindowProps {
+  // 0 から 1 まで, または不明な間は undefined.
+  fraction: number | undefined;
+  hasFailed: boolean;
+}
+
 // 汎用表示. アプリケーションは代わりに独自のスプラッシュを表示できる.
-export function LaunchWindow({ name, hasFailed, rootRef, titleBarRef }: LaunchWindowProps & { hasFailed: boolean }) {
+export function LaunchWindow({ name, fraction, hasFailed, rootRef, titleBarRef }: LaunchingProps) {
   const strings = usePassionStrings();
   const title = useLocalizedName(name);
   return (
@@ -59,7 +65,7 @@ export function LaunchWindow({ name, hasFailed, rootRef, titleBarRef }: LaunchWi
         {hasFailed ? (
           <Meter aria-label={title} variant="negative" value={100} />
         ) : (
-          <ProgressBar aria-label={strings.format('launching', { name: title })} isIndeterminate />
+          <ProgressBar aria-label={strings.format('launching', { name: title })} isIndeterminate={fraction === undefined} value={(fraction ?? 0) * 100} />
         )}
       </div>
     </WindowFrame>

@@ -6,6 +6,7 @@ import { bootElementId } from '../boot/ids.ts';
 import { type BootFile, type BootFiles, loadPage } from '../boot/loader.ts';
 import { bootScreen } from '../boot/screen.ts';
 import { showSplash } from '../boot/splash.ts';
+import { sizeOf } from './bundle.ts';
 import { sessionWasmPath } from './sessionWasm.ts';
 
 // `splash` は製品のルートからのスプラッシュ画面のパスである.
@@ -62,17 +63,12 @@ function takeFiles(
   const chunkNames = [chunk.fileName];
   let entry: BootFile | undefined;
 
-  const sizeOf = (fileName: string) => {
-    const file = bundle[fileName];
-    if (file === undefined) return 0;
-    return Buffer.byteLength(file.type === 'chunk' ? file.code : file.source);
-  };
   const rest = html.replace(/[ \t]*<(?:script|link)\b([^>]*)>(?:<\/script>)?\n?/g, (tag, attributes: string) => {
     const url = /\s(?:src|href)="([^"]+)"/.exec(attributes)?.[1];
     if (url === undefined) return tag;
     const fileName = Object.keys(bundle).find((name) => url === name || url.endsWith(`/${name}`));
     if (fileName === undefined) return tag;
-    const file = { url, size: sizeOf(fileName) };
+    const file = { url, size: sizeOf(bundle, fileName) };
     // アイコンなど, 他のタグもビルド済みファイルを指すことがある.
     if (fileName === chunk.fileName && tag.trimStart().startsWith('<script')) entry = file;
     else if (/\srel="stylesheet"/.test(attributes)) styles.push(file);
@@ -95,7 +91,7 @@ function takeFiles(
       const file = bundle[name];
       return file?.type === 'asset' && file.originalFileNames.some((original) => resolve(root, original) === sessionWasmPath);
     })
-    .map((name) => ({ url: base + name, size: sizeOf(name) }));
+    .map((name) => ({ url: base + name, size: sizeOf(bundle, name) }));
   return { html: rest, base, files: { styles, modules, entry, assets } };
 }
 

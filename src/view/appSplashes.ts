@@ -27,13 +27,12 @@ export class AppSplashes {
   }
 
   // スプラッシュが読み込まれていない間, およびアプリケーションにスプラッシュがない場合は undefined を返す.
-  create({ id }: AppDeclaration): Splash | undefined {
+  create({ id }: AppDeclaration, fraction: number | undefined): Splash | undefined {
     const SplashElement = this.#classes.get(id);
     if (SplashElement === undefined) return undefined;
     try {
       const splash = new SplashElement();
-      // アプリケーションがどれだけ読み込まれたかはまだ不明である (#13).
-      splash.progress(undefined);
+      splash.progress(fraction);
       return splash;
     } catch (error) {
       this.#report(`アプリケーション ${id} のスプラッシュを表示できませんでした`, error);
