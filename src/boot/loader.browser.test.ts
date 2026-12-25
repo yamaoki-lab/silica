@@ -53,6 +53,29 @@ describe('loadPage', () => {
   });
 });
 
+describe('showSplash', () => {
+  test('他のファイルを読み込む前にスプラッシュ画面を表示し, 進捗を報告する', async () => {
+    const visit = await commands.visitBootPage({ cache: 'immutable', splash: true });
+    expect(Object.keys(visit.sent).filter((path) => /\.(js|css|wasm)$/.test(path))[0]).toMatch(/\/splash-/);
+    expect(timesSent(visit, /\/splash-/)).toEqual([1]);
+    expect(visit.page.boot).toBe('false');
+    // Playwright はプライベートウインドウのように WebKit を開くため, ページはどれだけ読み込まれたかを知ることができない.
+    if (server.browser !== 'webkit') expect(visit.page.splash).toBe('1');
+  });
+
+  test('スプラッシュ画面が欠落している場合は起動画面で停止する', async () => {
+    const visit = await commands.visitBootPage({ cache: 'immutable', splash: true, missing: 'splash' });
+    expect(visit.failure).toMatch(/\/splash-[^/]+\.js/);
+    expect(visit.page).toEqual({});
+    expect(timesSent(visit, /\.(js|css|wasm)$/)).toEqual([]);
+  });
+
+  test('スプラッシュ画面が処理しない失敗では起動画面に戻る', async () => {
+    const visit = await commands.visitBootPage({ cache: 'immutable', splash: true, missing: 'js' });
+    expect(visit.failure).toMatch(/\/index-[^/]+\.js/);
+  });
+});
+
 test('縦横比にかかわらずアイコンが指定した面積になる', async () => {
   const { icon } = await commands.visitBootPage({ cache: 'immutable' });
   expect(icon.width / icon.height).toBeCloseTo(2, 1);

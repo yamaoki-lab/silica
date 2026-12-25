@@ -6,7 +6,9 @@ import { loadedParts } from './shared.ts';
 const bar = document.querySelector('#silica-boot [role=progressbar]');
 // パーセンテージ, またはバーが値を示していない間は null.
 const position = bar?.getAttribute('aria-valuenow');
+const splash = document.querySelector<HTMLElement>('silica-splash')?.dataset.position;
+const boot = document.querySelector('#silica-boot')?.checkVisibility();
 const margin = getComputedStyle(document.body).marginLeft;
 await (await fetch(sessionWasmUrl)).arrayBuffer();
 (await import('./later.ts')).addLater();
-Object.assign(document.documentElement.dataset, { position, margin, parts: loadedParts.join() });
+Object.assign(document.documentElement.dataset, { position, splash, boot, margin, parts: loadedParts.join() });

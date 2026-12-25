@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   // silica() は S2 の style マクロ, ビルドの target, S2 の CSS のまとめ方等を入れる.
   plugins: [
-    silica({ boot: { icon: { src: './icon.svg', height: 46 } } }),
+    silica({ boot: { icon: { src: './icon.svg', height: 46 } }, splash: './src/splash.ts' }),
     react(),
   ],
   server: {

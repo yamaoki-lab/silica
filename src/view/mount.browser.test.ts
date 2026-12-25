@@ -48,6 +48,26 @@ test('起動画面が mount の失敗理由を表示し, デスクトップが�
   expect(screen.isConnected).toBe(false);
 });
 
+test('mount が失敗した理由とデスクトップが描画されたタイミングがスプラッシュ画面に伝えられ, 起動画面が消える', async () => {
+  document.body.innerHTML = '<div id="silica-boot"></div><silica-splash></silica-splash><div></div>';
+  const [screen, splash, el] = document.body.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+  const methods = { progress: vi.fn(), fail: vi.fn(), finish: vi.fn() };
+  Object.assign(splash, methods);
+  desktop.render = () => {
+    throw error;
+  };
+  await expect(mount(el, { apps: [] })).rejects.toBe(error);
+  expect(methods.fail.mock.calls).toEqual([[[error]]]);
+  expect(methods.finish).not.toHaveBeenCalled();
+
+  delete desktop.render;
+  await mount(document.body.appendChild(document.createElement('div')), { apps: [] });
+  expect(methods.finish).toHaveBeenCalledOnce();
+  expect(screen.isConnected).toBe(false);
+  // スプラッシュ画面は任意のタイミングで自身を削除する.
+  expect(splash.isConnected).toBe(true);
+});
+
 test('デスクトップの準備完了後のエラーはページに報告される', async () => {
   const reportError = vi.spyOn(window, 'reportError').mockImplementation(() => {});
   let fail = () => {};

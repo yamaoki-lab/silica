@@ -1,5 +1,5 @@
 // silica/vite で bootPage をビルドし, 各ファイルが送られた回数を数えながらブラウザテストに配信する.
-// 各訪問で HTTP キャッシュを共有しないよう, /boot-page/<cache>_<missing>_<visit>/ ごとに独自のファイルのコピーを持つ.
+// 各訪問で HTTP キャッシュを共有しないよう, /boot-page/<cache>_<missing>_<splash>_<visit>/ ごとに独自のファイルのコピーを持つ.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build, type Plugin } from 'vite';
@@ -10,11 +10,13 @@ import silica from '../vite/index.ts';
 export interface BootPageOptions {
   // `vary` は `immutable` と同様にファイルを保持しつつ, `Vary: Origin` も送信する.
   readonly cache: 'immutable' | 'vary' | 'no-store';
-  // サーバが持っていないファイル: スタイルシートまたはエントリ.
-  readonly missing?: 'css' | 'js';
+  // サーバが持っていないファイル: スタイルシート, エントリ, またはスプラッシュ画面.
+  readonly missing?: 'css' | 'js' | 'splash';
+  // スプラッシュ画面を持つページを開く.
+  readonly splash?: boolean;
 }
 
-const missingFile = { css: /\.css$/, js: /\/index-[^/]+\.js$/ };
+const missingFile = { css: /\.css$/, js: /\/index-[^/]+\.js$/, splash: /\/splash-[^/]+\.js$/ };
 
 const types: Record<string, string> = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml' };
 
@@ -30,7 +32,7 @@ const preloadLogo: Plugin = {
   },
 };
 
-export async function buildBootPage(): Promise<Map<string, string | Uint8Array>> {
+export async function buildBootPage(splash?: string): Promise<Map<string, string | Uint8Array>> {
   const result = await build({
     root: fileURLToPath(new URL('./bootPage', import.meta.url)),
     configFile: false,
@@ -42,7 +44,7 @@ export async function buildBootPage(): Promise<Map<string, string | Uint8Array>>
       assetsInlineLimit: 0,
       rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /shared\.ts$/ }] } } },
     },
-    plugins: [preloadLogo, silica({ boot: { icon: { src: './logo.svg', area: true }, name: 'Boot page' } })],
+    plugins: [preloadLogo, silica({ boot: { icon: { src: './logo.svg', area: true }, name: 'Boot page' }, splash })],
   });
   if (!('output' in result)) throw new Error('bootPage のビルドが 1 つの出力を返しませんでした');
   return new Map(result.output.map((file) => [file.fileName, file.type === 'chunk' ? file.code : file.source]));
@@ -50,7 +52,7 @@ export async function buildBootPage(): Promise<Map<string, string | Uint8Array>>
 
 export function bootPageServer(): Plugin {
   const sent = new Map<string, Record<string, number>>();
-  let files: ReturnType<typeof buildBootPage> | undefined;
+  const pages = new Map<string | undefined, ReturnType<typeof buildBootPage>>();
   return {
     name: 'boot-page-server',
     configureServer(server) {
@@ -60,11 +62,12 @@ export function bootPageServer(): Plugin {
         sent.set(visit, counts);
         if (path === 'sent') return void response.end(JSON.stringify(counts));
         try {
-          files ??= buildBootPage();
+          const [cache, missing = '', splash] = visit.split('_');
+          const files = pages.get(splash) ?? buildBootPage(splash === 'true' ? './splash.ts' : undefined);
+          pages.set(splash, files);
           const name = path === '' ? 'index.html' : path;
           const body = (await files).get(name);
-          const [cache, missing] = visit.split('_');
-          const isMissing = (missing === 'css' || missing === 'js') && missingFile[missing].test(name);
+          const isMissing = missing in missingFile && missingFile[missing as keyof typeof missingFile].test(name);
           if (body === undefined || isMissing) return void response.writeHead(404).end();
           counts[name] = (counts[name] ?? 0) + 1;
           const immutable = cache !== 'no-store' && name !== 'index.html';
@@ -97,12 +100,12 @@ export type BootPageVisit = {
 };
 
 // 新しいウインドウでページを開く. `limitNetwork` がリクエストを横取りするため, テスト用のウインドウは HTTP キャッシュを使用しない.
-export const visitBootPage: BrowserCommand<[options: BootPageOptions]> = async ({ context, page }, { cache, missing }): Promise<BootPageVisit> => {
+export const visitBootPage: BrowserCommand<[options: BootPageOptions]> = async ({ context, page }, { cache, missing, splash }): Promise<BootPageVisit> => {
   const browser = context.browser();
   if (browser === null) throw new Error('ウインドウを開くブラウザがありません');
   const visitor = await browser.newContext();
   try {
-    const url = new URL(`/boot-page/${cache}_${missing}_${randomUUID()}/`, page.url()).href;
+    const url = new URL(`/boot-page/${cache}_${missing}_${splash}_${randomUUID()}/`, page.url()).href;
     const visit = await visitor.newPage();
     await visit.goto(url);
     await visit.waitForSelector('html[data-parts], [data-failed]', { state: 'attached', timeout: 10_000 });

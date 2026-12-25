@@ -45,6 +45,36 @@ SVG アイコンは, 自身の `<style>` 内に `@media (prefers-color-scheme: d
 Safari ではこれは OS の設定のみに従うため, `boot.scheme` が `'light'` または `'dark'` の場合は, 代わりに適切な色で描画したアイコンを使用する.
 ファイルまたはデスクトップの読み込みに失敗すると, 起動画面にエラーとページを再読み込みするボタンが表示される.
 
+製品は, デスクトップが描画されるまで起動画面を独自のスプラッシュ画面に置き換えることができる.
+製品のルートからのパスを指定する: `silica({ splash: './src/splash.ts' })`.
+The module exports a web component, which silica creates over the whole page.
+
+```ts
+import type { Splash } from 'silica';
+import styles from './splash.css?inline';
+
+export default class extends HTMLElement implements Splash {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${styles}</style><p></p>`;
+  }
+  progress(fraction?: number) {
+    const text = fraction === undefined ? '' : `${Math.round(fraction * 100)}%`;
+    this.shadowRoot!.querySelector('p')!.textContent = text;
+  }
+  finish() {
+    this.remove(); // アニメーションを待つことができる.
+  }
+}
+```
+
+silica はこのモジュールを他のすべてのファイルより前に読み込むため, モジュールと画像を圧縮後で約 16 KB 以内に収める.
+これらのスタイルは 1 つの大きなファイルにまとまっているため, 中で S2 のコンポーネントや `style` マクロを使用してはならない.
+`color` マクロは問題ない: 値になる.
+ページを起動できない場合, コンポーネントに `fail(errors)` メソッドがなければ, silica はエラーを表示するために起動画面に戻る.
+開発サーバ上では, スプラッシュ画面は進捗なしで表示される.
+silica のバージョンを表示するには, `import { version } from 'silica/package.json'` を使用する.
+
 ビルドしたページでは, エントリファイルは `DOMContentLoaded` の後, 場合によっては `load` の後に実行されるため, これらのイベントを待機してはならない.
 
 ページのエントリファイルにアプリケーションを登録してください.
