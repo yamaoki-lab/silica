@@ -34,20 +34,22 @@ export async function showPage(el: HTMLElement, url: URL, root: URL): Promise<Pa
   const source = new DOMParser().parseFromString(html, 'text/html')
   const content = source.querySelector('.col-content')
   if (content === null) throw new Error(`${url.pathname} は TypeDoc のページではありません`)
+  // ページ内の URL はページ自身に対する相対パスである.
+  // アイコンはこのドキュメントに入るとすぐに要求されるため, これを最初に行う.
+  for (const icon of content.querySelectorAll('use')) icon.setAttribute('href', new URL(icon.getAttribute('href') ?? '', url).href)
+  for (const link of content.querySelectorAll('a')) {
+    link.href = new URL(link.getAttribute('href') ?? '', url).href
+    link.target = '_blank'
+  }
   const page = el.ownerDocument.createElement('div')
   page.className = 'page'
   page.append(...content.childNodes)
   if (url.pathname === new URL('index.html', root).pathname) {
     const link = el.ownerDocument.createElement('a')
     link.href = licenses.href
+    link.target = '_blank'
     link.textContent = 'ライセンス'
     page.append(link)
-  }
-  // ページ内の URL はページ自身に対する相対パスである.
-  for (const icon of page.querySelectorAll('use')) icon.setAttribute('href', new URL(icon.getAttribute('href') ?? '', url).href)
-  for (const link of page.querySelectorAll('a')) {
-    link.href = new URL(link.getAttribute('href') ?? '', url).href
-    link.target = '_blank'
   }
   const host = el.ownerDocument.createElement('div')
   host.className = hostStyle
