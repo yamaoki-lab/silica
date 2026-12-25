@@ -39,9 +39,10 @@ const nonce = 'boot-page';
 export interface BootPageBuild {
   readonly splash?: string;
   readonly cspNonce?: string;
+  readonly cssCodeSplit?: boolean;
 }
 
-export async function buildBootPage({ splash, cspNonce }: BootPageBuild = {}): Promise<Map<string, string | Uint8Array>> {
+export async function buildBootPage({ splash, cspNonce, cssCodeSplit }: BootPageBuild = {}): Promise<Map<string, string | Uint8Array>> {
   const result = await build({
     root: fileURLToPath(new URL('./bootPage', import.meta.url)),
     configFile: false,
@@ -50,6 +51,7 @@ export async function buildBootPage({ splash, cspNonce }: BootPageBuild = {}): P
     logLevel: 'warn',
     html: { cspNonce },
     build: {
+      cssCodeSplit,
       write: false,
       assetsInlineLimit: 0,
       rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'shared', test: /shared\.ts$/ }] } } },
@@ -108,6 +110,8 @@ export type BootPageVisit = {
   animation?: string;
   // ユーザがページを再読み込みするボタンを押した後に main.ts が書き込んだ内容.
   reloaded?: Record<string, string>;
+  // ページ上の他のすべての要素より前面にある要素の名前.
+  front: string;
   // 各ファイルが送られた回数.
   sent: Record<string, number>;
 };
@@ -135,6 +139,12 @@ export const visitBootPage: BrowserCommand<[options: BootPageOptions]> = async (
       icon: await visit.evaluate<BootPageVisit['icon']>('(async () => { const icon = document.querySelector("#silica-boot img"); await icon.decode(); return { width: icon.width, height: icon.height, opacity: icon.style.opacity }; })()'),
       page: await visit.evaluate<Record<string, string>>('({ ...document.documentElement.dataset })'),
       sent: await (await visitor.request.get(`${url}sent`)).json(),
+      front: await visit.evaluate<string>(`(() => {
+        const other = document.createElement('div');
+        other.style.cssText = 'position: fixed; inset: 0; z-index: 1000';
+        document.body.append(other);
+        return document.elementFromPoint(innerWidth - 1, innerHeight - 1).localName;
+      })()`),
     };
     if (missing === undefined) return result;
     await visit.getByRole('dialog').getByRole('button', { name: '再読み込み' }).click();

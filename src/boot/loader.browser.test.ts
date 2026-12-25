@@ -63,6 +63,7 @@ describe('showSplash', () => {
     expect(Object.keys(visit.sent).filter((path) => /\.(js|css|wasm)$/.test(path))[0]).toMatch(/\/splash-/);
     expect(timesSent(visit, /\/splash-/)).toEqual([1]);
     expect(visit.page.boot).toBe('false');
+    expect(visit.front).toBe('silica-splash');
     // Playwright はプライベートウインドウのように WebKit を開くため, ページはどれだけ読み込まれたかを知ることができない.
     if (server.browser !== 'webkit') expect(visit.page.splash).toBe('1');
   });
