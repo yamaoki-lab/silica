@@ -19,9 +19,11 @@ export interface DesktopProps<Id> {
   onClose?: (id: Id) => void;
   // 初めて描いた時に呼ぶ. mount はこれでデスクトップが出たことを知る.
   onReady?: () => void;
+  // ウインドウの上に描画される.
+  children?: ReactNode;
 }
 
-export function Desktop<Id>({ store, front, titleOf, contentOf, onClose, onReady }: DesktopProps<Id>) {
+export function Desktop<Id>({ store, front, titleOf, contentOf, onClose, onReady, children }: DesktopProps<Id>) {
   const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store]);
   const getSnapshot = useCallback(() => store.entries(), [store]);
   const entries = useSyncExternalStore(subscribe, getSnapshot);
@@ -44,6 +46,7 @@ export function Desktop<Id>({ store, front, titleOf, contentOf, onClose, onReady
           content={contentOf?.(entry.id)}
         />
       ))}
+      {children}
     </DesktopSurface>
   );
 }

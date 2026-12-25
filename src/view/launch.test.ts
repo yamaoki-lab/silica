@@ -5,6 +5,7 @@ import { loadSession } from '../session/index.ts';
 import { defineAppStart, type AppDeclaration, type AppStart, type WindowContent, type WindowId } from './app.ts';
 import { createLauncher } from './instanceLifecycle.ts';
 import { claimPage, followSession, toApplications, toLaunchEntries } from './launch.ts';
+import { LaunchStore } from './launchStore.ts';
 
 const wasm = readFileSync(new URL('../session/session.wasm', import.meta.url));
 
@@ -21,7 +22,7 @@ async function desktop(apps: AppDeclaration[], report?: (message: string, error:
   const titles = new Map<WindowId, string>();
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
-  return { launch: createLauncher(session, contents, vi.fn(), report), store, titles, contents };
+  return { launch: createLauncher(session, contents, vi.fn(), new LaunchStore(), report), store, titles, contents };
 }
 
 test('宣言そのものは自動起動しない組にし, 組はそのまま使う', () => {
