@@ -85,11 +85,12 @@ export async function loadPage(
         failures.push(error);
         progress(undefined);
       }
-    } else {
-      // それらを待つコストはなく, Safari における `import` のエラーとは異なり, そのエラーにはファイル名が含まれる.
-      await Promise.all([...modules, entry].map(({ url }) => link('modulepreload', url)));
     }
-    await Promise.all(otherStyles.map(({ url }) => link('stylesheet', url)));
+    await Promise.all([
+      // それらを待つコストはなく, Safari における `import` のエラーとは異なり, そのエラーにはファイル名が含まれる.
+      ...(cached ? [] : [...modules, entry].map(({ url }) => link('modulepreload', url))),
+      ...otherStyles.map(({ url }) => link('stylesheet', url)),
+    ]);
     await run(entry.url);
   } catch (error) {
     fail([error, ...failures]);

@@ -4,7 +4,9 @@
 import { readFileSync } from 'node:fs';
 import { color as s2Color } from '@react-spectrum/s2/style';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
+import { bootControls } from '../boot/controls.ts';
 import { bootElementId } from '../boot/ids.ts';
+import { bootElementSource, inlineScript } from './inline-script.ts';
 
 // 1色なら, その色に固定する. light と dark を指定すれば, 画面の外観に合わせて切り替える.
 export type BootColor = string | { readonly light: string; readonly dark: string };
@@ -26,6 +28,7 @@ export interface BootOptions {
   readonly scheme?: 'auto' | 'light' | 'dark';
   // デフォルト値は S2 の色である.
   readonly background?: BootColor;
+  // バー用. この色の上では白い文字が読みにくくなる可能性があるため, ボタンは S2 の色を保つ.
   readonly accent?: BootColor;
 }
 
@@ -34,6 +37,7 @@ const defaultHeight = 72;
 export function silicaBoot(options: BootOptions = {}): Plugin[] {
   const styles = bootStyles(options);
   const element = bootElement(options);
+  const controls = inlineScript(`(${bootControls})(${bootElementSource},${options.icon === undefined ? undefined : areaOf(options.icon)})`);
   return [
     {
       name: 'silica:boot',
@@ -43,7 +47,7 @@ export function silicaBoot(options: BootOptions = {}): Plugin[] {
     {
       // Vite が `build.target` のブラウザ向けに色を書き換えないよう, その後に実行する.
       name: 'silica:boot-style',
-      transformIndexHtml: () => styles,
+      transformIndexHtml: () => [...styles, controls],
     },
   ];
 }
@@ -63,10 +67,10 @@ export function bootElement(options: BootOptions): HtmlTagDescriptor {
 // src/boot/screen.ts の `bootScreen` がこれを表示し, 理由を <pre> に書き込む.
 const failureHtml = [
   '<div role="alert" hidden>読み込めませんでした',
-  '<button class="accent" onclick="location.reload()">再読み込み</button>',
-  '<button onclick="nextSibling.showModal()">エラーの内容を表示</button>',
+  '<button data-reload>再読み込み</button>',
+  '<button data-details>エラーの内容を表示</button>',
   `<dialog aria-label="エラーの内容">読み込めませんでした<pre tabindex="0">silica ${silicaVersion()}</pre>`,
-  '<form method="dialog"><button autofocus>閉じる</button><button class="accent" onclick="location.reload()">再読み込み</button></form>',
+  '<form method="dialog"><button autofocus>閉じる</button><button data-reload>再読み込み</button></form>',
   '</dialog></div>',
 ].join('');
 
@@ -95,7 +99,7 @@ export function bootStyles({ icon, scheme = 'auto', background, accent }: BootOp
     `&[data-failed] p i{width:calc(var(--value,1)*100%);animation:none;background:${s2('negative-800', 'negative-900')}}`,
     '[role=alert]:not([hidden]){position:absolute;inset:calc(50% + 24px) 0 auto;display:grid;justify-items:center;gap:12px}',
     `button{min-height:32px;padding:0 14px;border:0;border-radius:16px;font:inherit;font-weight:700;color:inherit;background:${s2('gray-100')}}`,
-    `.accent{color:${s2Color('white')};background:${fill ?? s2('accent-900', 'accent-700')}}`,
+    `[data-reload]{color:${s2Color('white')};background:${s2('accent-900', 'accent-700')}}`,
     [
       'dialog[open]{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;margin:auto',
       'max-width:min(640px,100vw - 16px);max-height:calc(100dvh - 16px);padding:16px;border:0;border-radius:16px',
@@ -125,9 +129,7 @@ function iconHtml(icon: BootIcon): string {
   const src = typeof icon === 'string' ? icon : icon.src;
   // 小さい画像だと Vite が index.html に書き込んでしまい, 画面の表示がそれを待つことになる.
   const url = src.includes('?') ? src : `${src}?no-inline`;
-  // 縦横比は画像の受信後にのみ判明する.
-  const resize = areaOf(icon) === undefined ? '' : `style.height=(${areaOf(icon)}*naturalHeight/naturalWidth)**.5+'px';`;
-  return `<img src="${escapeHtml(url)}" alt="" fetchpriority="high" onload="${resize}style.opacity=1">`;
+  return `<img src="${escapeHtml(url)}" alt="" fetchpriority="high">`;
 }
 
 function areaOf(icon: BootIcon): number | undefined {
