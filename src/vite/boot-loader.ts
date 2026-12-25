@@ -1,11 +1,11 @@
 // ページ自身のファイルを読み込むタグを, それらを読み込んで起動画面に進捗を表示するスクリプトに置き換える (#13).
 // ビルド専用: 開発サーバはサイズが事前に分からない小さなファイルを多数配信する.
 import { posix, resolve } from 'node:path';
-import type { IndexHtmlTransformContext, Plugin, ResolvedConfig } from 'vite';
+import { type IndexHtmlTransformContext, isCSSRequest, normalizePath, type Plugin, type ResolvedConfig, type Rolldown } from 'vite';
 import { type BootFile, type BootFiles, loadPage } from '../boot/loader.ts';
 import { bootScreen } from '../boot/screen.ts';
 import { showSplash } from '../boot/splash.ts';
-import { sizeOf } from './bundle.ts';
+import { type Bundle, filesWith, sizeOf } from './bundle.ts';
 import { bootElementSource, inlineScript } from './inline-script.ts';
 import { sessionWasmPath } from './sessionWasm.ts';
 
@@ -27,8 +27,11 @@ export function silicaBootLoader(splash?: string): Plugin {
     generateBundle: {
       // Vite が index.html を書き出す前.
       order: 'pre',
-      handler() {
-        if (splashChunk !== '') splashName = this.getFileName(splashChunk);
+      handler(_options, bundle) {
+        if (splashChunk === '') return;
+        splashName = this.getFileName(splashChunk);
+        const chunk = bundle[splashName];
+        if (chunk?.type === 'chunk' && chunk.facadeModuleId !== null) refuseStylesheets(this, chunk.facadeModuleId);
       },
     },
     transformIndexHtml: {
@@ -37,13 +40,13 @@ export function silicaBootLoader(splash?: string): Plugin {
       handler(html, context) {
         if (context.bundle === undefined) {
           // スプラッシュ画面のみ: ページ自体は独自に読み込まれる.
-          return splash === undefined ? html : { html, tags: [inlineScript(splashSource([posix.join(config.base, splash)]))] };
+          return splash === undefined ? html : { html, tags: [inlineScript(splashSource([devUrl(config, splash)]))] };
         }
         const taken = takeFiles(html, context, config.root);
         if (taken === undefined) return html;
         const load = `(${loadPage})(document,${screenSource},${JSON.stringify(taken.files)},(url)=>import(url))`;
         if (splash === undefined) return { html: taken.html, tags: [inlineScript(load)] };
-        const urls = splashFiles(splashName, context.bundle).map((name) => taken.base + name);
+        const urls = splashFiles(context.bundle, splashName).map((name) => taken.base + name);
         return { html: taken.html, tags: [inlineScript(`${splashSource(urls)}.then(()=>${load})`)] };
       },
     },
@@ -94,18 +97,27 @@ function takeFiles(
   return { html: rest, base, files: { styles, modules, entry, assets } };
 }
 
-// スプラッシュ画面のチャンクと, それが静的にインポートするすべてのもの.
-function splashFiles(name: string, bundle: NonNullable<IndexHtmlTransformContext['bundle']>): string[] {
-  const names = new Set([name]);
-  for (const each of names) {
-    const file = bundle[each];
-    if (file?.type !== 'chunk') continue;
-    if (file.viteMetadata?.importedCss.size) {
-      throw new Error(`silica() のスプラッシュ画面では, スタイルシートを ?inline 付きでインポートし, shadow root に配置する必要があります: ${each}`);
+// 製品は自身のルート外にあるスプラッシュ画面を共有することがある.
+function devUrl({ root, base }: ResolvedConfig, splash: string): string {
+  const file = normalizePath(resolve(root, splash));
+  return posix.join(base, file.startsWith(`${root}/`) ? file.slice(root.length) : `/@fs/${file}`);
+}
+
+// ページはスプラッシュ画面と共有するチャンクのスタイルシートを読み込む.
+function splashFiles(bundle: Bundle, name: string): string[] {
+  return [...filesWith(bundle, name)].filter((each) => bundle[each]?.type === 'chunk');
+}
+
+// スプラッシュ画面がインポートするスタイルシートはページ全体に適用されてしまう.
+// チャンクを見ても分からない: `build.cssCodeSplit: false` ではすべての CSS が 1 つのファイルに入る.
+function refuseStylesheets(context: Rolldown.PluginContext, splash: string): void {
+  const ids = new Set([splash]);
+  for (const id of ids) {
+    if (isCSSRequest(id) && !/[?&](?:inline|raw|url)\b/.test(id)) {
+      throw new Error(`silica() のスプラッシュ画面では, スタイルシートを ?inline 付きでインポートし, shadow root に配置する必要があります: ${id}`);
     }
-    for (const imported of file.imports) names.add(imported);
+    for (const imported of context.getModuleInfo(id)?.importedIds ?? []) ids.add(imported);
   }
-  return [...names];
 }
 
 const screenSource = `(${bootScreen})(${bootElementSource})`;
