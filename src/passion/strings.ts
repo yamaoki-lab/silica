@@ -6,16 +6,22 @@ import { useLocale } from '@react-spectrum/s2';
 import { useMemo } from 'react';
 import { type LocalizedName, localizedName } from './localizedName.ts';
 
-type Key = 'close' | 'launching';
+type Key = 'close' | 'details' | 'launching' | 'launchFailed' | 'reopen';
 
 const dictionary = new LocalizedStringDictionary<Key, LocalizedString>({
   'en-US': {
     close: 'Close',
+    details: 'Details',
     launching: (args) => `Opening ${args?.['name']}`,
+    launchFailed: (args) => `Couldn't open ${args?.['name']}`,
+    reopen: 'Open again',
   },
   'ja-JP': {
     close: '閉じる',
+    details: '詳細',
     launching: (args) => `${args?.['name']}を起動中`,
+    launchFailed: (args) => `${args?.['name']}を起動できませんでした`,
+    reopen: '再度開く',
   },
 });
 

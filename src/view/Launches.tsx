@@ -1,9 +1,10 @@
-// 起動中のアプリケーションをウインドウの上に描画する.
+// 起動中のアプリケーションと起動できなかったアプリケーションをウインドウの上に描画する.
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { Splash } from '../boot/splash.ts';
 import { CASCADE_STEP, computeMovedPosition } from '../agate/geometry.ts';
 import { fadeOut } from '../passion/fadeOut.ts';
-import { LaunchLayer, LaunchWindow, SplashHost } from '../passion/launch.tsx';
+import { LaunchFailureDialog, LaunchLayer, LaunchWindow, SplashHost } from '../passion/launch.tsx';
+import { describeError } from './describeError.ts';
 import type { Launch, LaunchStore } from './launchStore.ts';
 import { attachPointerDrag } from './pointerDrag.ts';
 import { isOnControl } from './windowDrag.ts';
@@ -22,27 +23,49 @@ export function Launches({ store }: { store: LaunchStore }) {
 }
 
 function LaunchDisplay({ launch, store }: { launch: Launch; store: LaunchStore }) {
-  const { key, app, step, splash, isLeaving } = launch;
+  const { key, app, step, splash, failure, isLeaving } = launch;
   // ユーザが移動した位置, または画面の中央を表す undefined.
   const center = useRef<Point>(undefined);
   const splashRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const reopens = useRef(false);
 
   useEffect(() => {
     if (!isLeaving) return;
     // フェード中は, 押下がその下のウインドウに届く.
-    if (splashRef.current !== null) splashRef.current.inert = true;
+    for (const root of [splashRef.current, dialogRef.current]) if (root !== null) root.inert = true;
     const leave = async () => {
-      await Promise.allSettled([splash === undefined ? fadeOutWindow(splashRef.current) : finishSplash(splash)]);
+      const parts = [splash === undefined ? fadeOutWindow(splashRef.current) : finishSplash(splash), fadeOutWindow(dialogRef.current)];
+      await Promise.allSettled(parts);
       store.remove(key);
+      if (reopens.current) failure?.reopen();
     };
     void leave();
     // 一度消え始めると, 他の項目は変化しなくなる.
-  }, [isLeaving, splash, store, key]);
+  }, [isLeaving, splash, failure, store, key]);
 
-  return splash === undefined ? (
-    <GenericSplash app={app} step={step} center={center} rootRef={splashRef} />
-  ) : (
-    <AppSplash splash={splash} step={step} center={center} rootRef={splashRef} />
+  return (
+    <>
+      {splash === undefined ? (
+        <GenericSplash app={app} step={step} center={center} hasFailed={failure !== undefined} rootRef={splashRef} />
+      ) : (
+        <AppSplash splash={splash} step={step} center={center} rootRef={splashRef} />
+      )}
+      {failure !== undefined && (
+        <FailureDialog
+          app={app}
+          step={step}
+          center={center}
+          error={failure.error}
+          rootRef={dialogRef}
+          onClose={() => store.leave(key)}
+          onReopen={() => {
+            reopens.current = true;
+            store.leave(key);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -80,11 +103,11 @@ interface PlacedProps {
   rootRef: RefObject<HTMLDivElement | null>;
 }
 
-function GenericSplash({ app, ...placed }: PlacedProps & { app: Launch['app'] }) {
+function GenericSplash({ app, hasFailed, ...placed }: PlacedProps & { app: Launch['app']; hasFailed: boolean }) {
   const titleBarRef = useRef<HTMLDivElement>(null);
   usePlacement(placed);
   useMoving(placed, titleBarRef);
-  return <LaunchWindow name={app.name} rootRef={placed.rootRef} titleBarRef={titleBarRef} />;
+  return <LaunchWindow name={app.name} hasFailed={hasFailed} rootRef={placed.rootRef} titleBarRef={titleBarRef} />;
 }
 
 function AppSplash({ splash, ...placed }: PlacedProps & { splash: Splash }) {
@@ -94,8 +117,34 @@ function AppSplash({ splash, ...placed }: PlacedProps & { splash: Splash }) {
   return <SplashHost rootRef={rootRef} />;
 }
 
+interface FailureDialogProps extends PlacedProps {
+  app: Launch['app'];
+  error: unknown;
+  onClose: () => void;
+  onReopen: () => void;
+}
+
+function FailureDialog({ app, error, onClose, onReopen, center, ...rest }: FailureDialogProps) {
+  // ダイアログを移動しても, その下のスプラッシュは元の位置にとどまる.
+  const placed = { ...rest, center: useRef(center.current) };
+  const titleBarRef = useRef<HTMLDivElement>(null);
+  usePlacement(placed, true);
+  useMoving(placed, titleBarRef);
+  return (
+    <LaunchFailureDialog
+      name={app.name}
+      details={describeError(app.id, error)}
+      onClose={onClose}
+      onReopen={onReopen}
+      rootRef={rest.rootRef}
+      titleBarRef={titleBarRef}
+    />
+  );
+}
+
 // 要素を中央付近に配置し, サイズが変わるたびに配置し直す.
-function usePlacement({ step, center, rootRef }: PlacedProps) {
+// `once`: 詳細を開いたときにダイアログの上端が動いてはならない.
+function usePlacement({ step, center, rootRef }: PlacedProps, once = false) {
   useLayoutEffect(() => {
     const root = rootRef.current;
     const layer = root?.parentElement;
@@ -103,15 +152,18 @@ function usePlacement({ step, center, rootRef }: PlacedProps) {
     if (!root || !layer || !view) return;
     const place = () => {
       // デスクトップが非表示になっているか, スプラッシュが自身を削除した.
-      if (root.offsetWidth === 0 || root.offsetHeight === 0) return;
+      if (root.offsetWidth === 0 || root.offsetHeight === 0) return false;
       const { x, y } = center.current ?? { x: layer.clientWidth / 2 + step * CASCADE_STEP, y: layer.clientHeight / 2 + step * CASCADE_STEP };
       moveTo(root, { x: x - root.offsetWidth / 2, y: Math.max(0, y - root.offsetHeight / 2) });
+      return true;
     };
-    place();
-    const observer = new view.ResizeObserver(place);
+    if (place() && once) return;
+    const observer = new view.ResizeObserver(() => {
+      if (place() && once) observer.disconnect();
+    });
     observer.observe(root);
     return () => observer.disconnect();
-  }, [step, center, rootRef]);
+  }, [step, center, rootRef, once]);
 }
 
 function useMoving({ center, rootRef }: PlacedProps, titleBarRef: RefObject<HTMLDivElement | null>) {

@@ -24,9 +24,11 @@ beforeEach(() => {
   el = document.createElement('div');
   el.style.cssText = 'width: 1280px; height: 720px;';
   document.body.append(el);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
   el.remove();
+  vi.restoreAllMocks();
 });
 
 const autostart = (...apps: Pick<AppDeclaration, 'load' | 'splash'>[]) =>
@@ -34,11 +36,14 @@ const autostart = (...apps: Pick<AppDeclaration, 'load' | 'splash'>[]) =>
     apps: apps.map((app, i) => ({ app: { id: `yamaoki.test.app${i}`, name: { ja: `アプリ${i}`, en: `App ${i}` }, ...app }, autostart: true })),
   });
 const status = () => [...el.querySelectorAll<HTMLElement>('[role=status]')];
+const dialog = () => el.querySelector<HTMLElement>('[role=alertdialog]');
 const rootOf = (part: Element) => part.parentElement!.parentElement!.parentElement!;
 const centerOf = (part: Element) => {
   const { x, y, width, height } = part.getBoundingClientRect();
   return { x: x + width / 2, y: y + height / 2 };
 };
+const buttonOf = (part: Element, name: string) => [...part.querySelectorAll('button')].find((button) => button.textContent === name)!;
+const press = (target: Element) => commands.mouse([{ type: 'move', ...centerOf(target) }, { type: 'down' }, { type: 'up' }]);
 const isOpened = () => [...el.querySelectorAll('span')].some((span) => span.textContent === 'Opened');
 
 test('起動中のアプリケーションはウインドウが開くまで中央に表示される', async () => {
@@ -71,6 +76,35 @@ test('タイトルバーで移動できる', async () => {
   expect(root.getBoundingClientRect().y - before.y).toBe(30);
 });
 
+test('起動できなかったアプリケーションは再び開ける', async () => {
+  const load = vi.fn<AppDeclaration['load']>().mockRejectedValueOnce(new Error('Not found')).mockResolvedValue({ default: start });
+  await autostart({ load });
+  await expect.poll(dialog).not.toBeNull();
+  const shown = dialog()!;
+  expect(shown.querySelector('h2')?.textContent).toBe('アプリ0を起動できませんでした');
+  await expect.poll(() => centerOf(rootOf(shown)).x).toBe(centerOf(el).x);
+
+  const top = rootOf(shown).getBoundingClientRect().top;
+  const { height } = rootOf(shown).getBoundingClientRect();
+  await press(buttonOf(shown, '詳細'));
+  await expect.poll(() => rootOf(shown).getBoundingClientRect().height).toBeGreaterThan(height);
+  // 詳細が開くまでボタンの位置が動く.
+  await expect.poll(() => shown.getAnimations({ subtree: true })).toEqual([]);
+  expect(rootOf(shown).getBoundingClientRect().top).toBe(top);
+  expect(shown.querySelector('pre')?.textContent).toMatch(/^yamaoki\.test\.app0\nError: Not found\nsilica \d/);
+
+  await press(buttonOf(shown, '再度開く'));
+  await expect.poll(isOpened).toBe(true);
+  await expect.poll(() => [dialog(), status().length]).toEqual([null, 0]);
+});
+
+test('失敗を閉じると何も残らない', async () => {
+  await autostart({ load: () => Promise.reject(new Error('Not found')) });
+  await expect.poll(dialog).not.toBeNull();
+  await press(buttonOf(dialog()!, '閉じる'));
+  await expect.poll(() => [dialog(), status().length]).toEqual([null, 0]);
+});
+
 test('代わりにアプリケーションのスプラッシュが表示され, 自身を削除する', async () => {
   class TestSplash extends HTMLElement implements Splash {
     constructor() {
@@ -78,23 +112,28 @@ test('代わりにアプリケーションのスプラッシュが表示され, 
       this.attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: block; width: 300px; height: 200px; }</style>';
     }
     progress() {}
+    fail() {
+      this.dataset['failed'] = '';
+    }
     finish() {
       this.dataset['finished'] = '';
     }
   }
   const loading = Promise.withResolvers<{ default: AppStart }>();
   await autostart({ load: () => loading.promise, splash: async () => ({ default: TestSplash }) });
-  const splash = await vi.waitFor(() => el.querySelector<TestSplash>('silica-app-splash-1') ?? Promise.reject(new Error('No splash')));
+  const splash = await vi.waitFor(() => el.querySelector<TestSplash>('[data-failed], silica-app-splash-1') ?? Promise.reject(new Error('No splash')));
   await expect.poll(() => centerOf(splash)).toEqual(centerOf(el));
   expect(status()).toEqual([]);
 
-  loading.resolve({ default: start });
-  await expect.poll(isOpened).toBe(true);
+  loading.reject(new Error('Not found'));
+  await expect.poll(dialog).not.toBeNull();
+  expect(splash.dataset['failed']).toBe('');
+  await press(buttonOf(dialog()!, '閉じる'));
   await expect.poll(() => splash.dataset['finished']).toBe('');
+  // ダイアログはスプラッシュと一緒に消える.
   expect(splash.isConnected).toBe(true);
   const { x, y } = centerOf(splash);
   expect(splash.contains(document.elementFromPoint(x, y))).toBe(false);
-  const host = splash.parentElement!;
   splash.remove();
-  await expect.poll(() => host.isConnected).toBe(false);
+  await expect.poll(dialog).toBeNull();
 });

@@ -4,7 +4,7 @@
 // @module silica/vite
 import { statSync } from 'node:fs';
 import type { Plugin, UserConfig } from 'vite';
-import { type BootOptions, silicaBoot } from './boot.ts';
+import { type BootOptions, silicaBoot, silicaVersion } from './boot.ts';
 import { silicaBootLoader } from './boot-loader.ts';
 import { silicaJapaneseFonts } from './japanese-fonts.ts';
 import { silicaMacros } from './macros.ts';
@@ -54,7 +54,9 @@ function silicaConfig(packages: readonly string[]): Plugin {
         // Vite は配列を使う側の後ろに繋ぐ. 同じ優先度なら前の group が勝つので, 使う側の分け方が優先される.
         build.rolldownOptions = { output: { codeSplitting: { groups: [s2Styles] } } };
       }
+      const define: Record<string, string> = { __SILICA_VERSION__: JSON.stringify(silicaVersion()) };
       const size = sessionWasmSize();
+      if (size !== undefined) define['__SILICA_SESSION_WASM_SIZE__'] = JSON.stringify(size);
       return {
         optimizeDeps: {
           entries: scanEntries(packages, config),
@@ -70,13 +72,14 @@ function silicaConfig(packages: readonly string[]): Plugin {
           // `react` 自体は React プラグインによって追加される.
           include: [
             '@react-spectrum/s2',
+            '@react-spectrum/s2/icons/AlertTriangle',
             '@react-spectrum/s2/icons/Close',
             '@react-spectrum/s2/illustrations/linear/Apps',
             '@internationalized/string',
             'react-dom/client',
           ],
         },
-        define: size === undefined ? undefined : { __SILICA_SESSION_WASM_SIZE__: JSON.stringify(size) },
+        define,
         build,
       };
     },
