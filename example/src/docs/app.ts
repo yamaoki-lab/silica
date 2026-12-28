@@ -41,10 +41,12 @@ export default defineAppStart(({ openWindow, bringWindowToFront }) => {
   function followLink(event: MouseEvent) {
     const link = event.composedPath().find((target) => target instanceof HTMLAnchorElement)
     // その他のリンクは新しいタブで開く.
-    if (link === undefined || !(link.href === licenses.href || link.href.startsWith(root.href))) return
-    event.preventDefault()
+    if (link === undefined) return
     if (link.href === licenses.href) openLicenses()
-    else openPage(new URL(link.href))
+    // 同じディレクトリに Markdown 版のページがある.
+    else if (link.href.startsWith(root.href) && link.pathname.endsWith('.html')) openPage(new URL(link.href))
+    else return
+    event.preventDefault()
   }
 
   openPage(new URL('index.html', root))

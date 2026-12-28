@@ -52,6 +52,8 @@ describe('loadPage', () => {
     const js = await commands.visitBootPage({ cache, missing: 'js' });
     expect(js.failure).toMatch(/\/index-[^/]+\.js/);
     expect(js.failure).toMatch(/silica \d+\.\d+\.\d+/);
+    // ボタンがページを再読み込みし, その時点ではサーバにそのファイルがある.
+    expect(js.reloaded?.parts).toBe('later');
   });
 });
 
@@ -61,6 +63,7 @@ describe('showSplash', () => {
     expect(Object.keys(visit.sent).filter((path) => /\.(js|css|wasm)$/.test(path))[0]).toMatch(/\/splash-/);
     expect(timesSent(visit, /\/splash-/)).toEqual([1]);
     expect(visit.page.boot).toBe('false');
+    expect(visit.front).toBe('silica-splash');
     // Playwright はプライベートウインドウのように WebKit を開くため, ページはどれだけ読み込まれたかを知ることができない.
     if (server.browser !== 'webkit') expect(visit.page.splash).toBe('1');
   });
@@ -80,6 +83,7 @@ describe('showSplash', () => {
 
 test('縦横比にかかわらずアイコンが指定した面積になる', async () => {
   const { icon } = await commands.visitBootPage({ cache: 'immutable' });
+  expect(icon.opacity).toBe('1');
   expect(icon.width / icon.height).toBeCloseTo(2, 1);
   expect(Math.abs(icon.width * icon.height - 72 * 72)).toBeLessThan(150);
 });

@@ -89,9 +89,10 @@ function nextFrame(): Promise<number> {
 }
 
 // mount の後, ウインドウが置かれる (transform が付く) まで待つ. タイトルバーは, 位置を持つ要素の中の枠の最初の子.
+// 起動中のアプリケーションにも小さなウインドウがあり, やがて消える.
 async function findTitleBar(): Promise<HTMLElement> {
   for (let i = 0; i < 300; i++) {
-    const root = [...document.querySelectorAll<HTMLElement>('#root div')].find((div) => div.style.transform !== '')
+    const root = [...document.querySelectorAll<HTMLElement>('#root div')].find((div) => div.style.transform !== '' && div.querySelector('[role=status]') === null)
     const titleBar = root?.firstElementChild?.firstElementChild
     if (titleBar instanceof HTMLElement) return titleBar
     await nextFrame()
