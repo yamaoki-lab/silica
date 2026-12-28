@@ -38,6 +38,16 @@ test('起動関数が終了する前でも, 最初のウインドウが開いた
   await starting;
 });
 
+test('アプリケーションは表示を非表示にできる', async () => {
+  const { launch, progress } = await scenario(({ dismissSplash }) => {
+    expect(progress.finish).not.toHaveBeenCalled();
+    dismissSplash();
+    expect(progress.finish).toHaveBeenCalledOnce();
+    return defaultAppHandlers;
+  });
+  await launch();
+});
+
 test('ウインドウを開かずに起動関数が終了したときに表示が消える', async () => {
   const { launch, progress } = await scenario(defineAppStart(() => defaultAppHandlers));
   await launch();

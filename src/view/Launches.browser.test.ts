@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { commands } from 'vitest/browser';
+import type { Splash } from '../boot/splash.ts';
 import type { MouseStep } from '../../vitest.config.ts';
 import { type AppDeclaration, type AppStart, defineAppStart } from './app.ts';
 import { mount } from './mount.tsx';
@@ -28,7 +29,7 @@ afterEach(() => {
   el.remove();
 });
 
-const autostart = (...apps: Pick<AppDeclaration, 'load'>[]) =>
+const autostart = (...apps: Pick<AppDeclaration, 'load' | 'splash'>[]) =>
   mount(el, {
     apps: apps.map((app, i) => ({ app: { id: `yamaoki.test.app${i}`, name: { ja: `アプリ${i}`, en: `App ${i}` }, ...app }, autostart: true })),
   });
@@ -68,4 +69,32 @@ test('タイトルバーで移動できる', async () => {
   await commands.mouse([{ type: 'move', x, y }, { type: 'down' }, { type: 'move', x: x + 40, y: y + 30, steps: 4 }, { type: 'up' }]);
   await expect.poll(() => root.getBoundingClientRect().x - before.x).toBe(40);
   expect(root.getBoundingClientRect().y - before.y).toBe(30);
+});
+
+test('代わりにアプリケーションのスプラッシュが表示され, 自身を削除する', async () => {
+  class TestSplash extends HTMLElement implements Splash {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: block; width: 300px; height: 200px; }</style>';
+    }
+    progress() {}
+    finish() {
+      this.dataset['finished'] = '';
+    }
+  }
+  const loading = Promise.withResolvers<{ default: AppStart }>();
+  await autostart({ load: () => loading.promise, splash: async () => ({ default: TestSplash }) });
+  const splash = await vi.waitFor(() => el.querySelector<TestSplash>('silica-app-splash-1') ?? Promise.reject(new Error('No splash')));
+  await expect.poll(() => centerOf(splash)).toEqual(centerOf(el));
+  expect(status()).toEqual([]);
+
+  loading.resolve({ default: start });
+  await expect.poll(isOpened).toBe(true);
+  await expect.poll(() => splash.dataset['finished']).toBe('');
+  expect(splash.isConnected).toBe(true);
+  const { x, y } = centerOf(splash);
+  expect(splash.contains(document.elementFromPoint(x, y))).toBe(false);
+  const host = splash.parentElement!;
+  splash.remove();
+  await expect.poll(() => host.isConnected).toBe(false);
 });

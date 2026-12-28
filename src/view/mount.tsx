@@ -6,6 +6,7 @@ import { type BootScreen, bootScreen } from '../boot/screen.ts';
 import { loadSession } from '../session/index.ts';
 import { sessionWasmSize, sessionWasmUrl } from '../session/wasm.ts';
 import type { MountOptions, WindowContent, WindowId } from './app.ts';
+import { AppSplashes } from './appSplashes.ts';
 import { createAppStorage } from './appStorage.ts';
 import { Desktop } from './Desktop.tsx';
 import { followFrontWindow } from './frontWindow.ts';
@@ -32,7 +33,12 @@ async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: B
   const view = el.ownerDocument.defaultView;
   if (view === null) throw new Error('mount に渡した要素が, ウインドウに表示される文書の中に無い');
   const entries = toLaunchEntries(apps);
-  const session = await loadSession(sessionWasmUrl, { applications: toApplications(entries), size: sessionWasmSize });
+  const splashes = new AppSplashes(view.customElements);
+  const [session] = await Promise.all([
+    loadSession(sessionWasmUrl, { applications: toApplications(entries), size: sessionWasmSize }),
+    // これらのアプリケーションはデスクトップが表示されるとすぐに起動する.
+    ...entries.filter(({ autostart }) => autostart).map(({ app }) => splashes.load(app)),
+  ]);
 
   // デスクトップは el の大きさに合わせ, 大きさの変化は el を見て追う.
   const store = new WindowStore<WindowId>({ width: el.clientWidth, height: el.clientHeight });
@@ -43,7 +49,7 @@ async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: B
   const contents = new Map<WindowId, WindowContent>();
   followSession(session, store, titles, contents);
   const front = followFrontWindow(session, store);
-  const launches = new LaunchStore();
+  const launches = new LaunchStore(splashes);
   const launch = createLauncher(session, contents, (applicationId) => createAppStorage(applicationId, view, storage), launches);
 
   await new Promise<void>((resolve, reject) => {
@@ -74,4 +80,5 @@ async function start(el: HTMLElement, { apps, storage }: MountOptions, screen: B
   for (const { app, autostart } of entries) {
     if (autostart) void launch(app);
   }
+  for (const { app } of entries) void splashes.load(app);
 }

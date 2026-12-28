@@ -185,6 +185,7 @@ export function createLauncher(
           }
         },
         bringWindowToFront: (windowId) => sendDone({ body: { $case: 'bringWindowToFront', value: { windowId } } }),
+        dismissSplash: () => instance.progress.finish(),
       });
       instance.handlers = normalizeAppHandlers(handlers, app.id);
     } catch (error) {

@@ -1,5 +1,6 @@
 // アプリケーションとの契約の型. エントリ (src/index.ts) から出す.
 import type { ReactElement } from 'react';
+import type { Splash } from '../boot/splash.ts';
 import type { AppStorage, StorageBackends } from './appStorage.ts';
 
 declare const windowIdBrand: unique symbol;
@@ -22,6 +23,11 @@ export interface AppDeclaration {
   readonly singleInstance?: boolean;
   // 起動関数を default export するモジュールを読む. 宣言だけを先に読み, アプリケーションのコードは起動の時まで読まない.
   readonly load: () => Promise<{ default: AppStart }>;
+  /**
+   * アプリケーションの起動中に, 汎用表示の代わりに画面の中央に表示される.
+   * silica はアプリケーションを起動する前にこれを読み込むため, 製品のスプラッシュ画面と同様の `Splash` として, 独立した小さなモジュールにしなければならない.
+   */
+  readonly splash?: () => Promise<{ default: new () => Splash }>;
 }
 
 // 開く要求. 書類や処理の指定を入れる所で, 中身は後で決める (#7).
@@ -55,6 +61,11 @@ export interface AppContext {
    * モーダルウインドウにブロックされている場合など, 前面に出せないときは例外を投げる.
    */
   bringWindowToFront(id: WindowId): void;
+  /**
+   * アプリケーションのスプラッシュを非表示にする.
+   * これを呼ばない場合, 最初のウインドウが開くか起動関数が終了したときに消える.
+   */
+  dismissSplash(): void;
 }
 
 export interface AppHandlers {
