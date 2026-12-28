@@ -71,6 +71,8 @@ export async function loadPage(
     }
 
     if (cached) {
+      // アプリケーションのファイル用 (src/view/appFiles.ts).
+      performance.mark('silica-keeps-files');
       try {
         for (const file of [...otherStyles, ...modules, entry, ...assets]) {
           await read(file, () => progress(Math.min(loaded / total, 1)));

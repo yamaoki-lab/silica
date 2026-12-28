@@ -15,6 +15,12 @@ export type InstanceId = number & { readonly [instanceIdBrand]: true };
 // アプリケーションの名前. 文字列か, 言語ごとの表 (例 { ja: '...', en: '...' }).
 export type AppName = string | Readonly<Record<string, string>>;
 
+export interface AppFile {
+  readonly url: string;
+  // 非圧縮, バイト単位.
+  readonly size: number;
+}
+
 export interface AppDeclaration {
   // 所有者の名前を先頭に, ドットで区切った2段以上 (例 yamaoki.example.hello).
   readonly id: string;
@@ -23,6 +29,16 @@ export interface AppDeclaration {
   readonly singleInstance?: boolean;
   // 起動関数を default export するモジュールを読む. 宣言だけを先に読み, アプリケーションのコードは起動の時まで読まない.
   readonly load: () => Promise<{ default: AppStart }>;
+  /**
+   * `load` がダウンロードするファイル (どれくらい読み込まれたかを表示するため).
+   * `load` が `() => import('./app')` と書かれている場合, silica/vite がビルド時にこれを埋める.
+   */
+  readonly files?: readonly AppFile[];
+  /**
+   * ファイルの読み込みがバーのどれくらいを占めるか (0 から 1 まで).
+   * 起動関数が `reportProgress` で残りを動かす. これがない場合, 読み込みがバー全体を占める.
+   */
+  readonly loadShare?: number;
   /**
    * アプリケーションの起動中に, 汎用表示の代わりに画面の中央に表示される.
    * silica はアプリケーションを起動する前にこれを読み込むため, 製品のスプラッシュ画面と同様の `Splash` として, 独立した小さなモジュールにしなければならない.
@@ -61,6 +77,11 @@ export interface AppContext {
    * モーダルウインドウにブロックされている場合など, 前面に出せないときは例外を投げる.
    */
   bringWindowToFront(id: WindowId): void;
+  /**
+   * `loadShare` が残したバーの部分に, 最初のウインドウまでの処理がどれくらい終わったかを 0 から 1 までで表示する.
+   * ブラウザは起動関数が何かを待っている間だけバーを描画するため, 長い計算は分割する必要がある.
+   */
+  reportProgress(fraction: number): void;
   /**
    * アプリケーションのスプラッシュを非表示にする.
    * これを呼ばない場合, 最初のウインドウが開くか起動関数が終了したときに消える.

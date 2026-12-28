@@ -3,6 +3,7 @@
 import type { Session } from '../session/index.ts';
 import type { AppDeclaration, AppHandlers, InstanceId, OpenRequest, WindowContent, WindowId } from './app.ts';
 import { defaultAppHandlers, normalizeAppHandlers } from './appHandlers.ts';
+import type { AppFiles } from './appFiles.ts';
 import type { AppStorage } from './appStorage.ts';
 import type { LaunchProgress, LaunchStore } from './launchStore.ts';
 
@@ -31,6 +32,7 @@ export function createLauncher(
   contents: Map<WindowId, WindowContent>,
   storageFor: (applicationId: string) => AppStorage,
   launches: Pick<LaunchStore, 'begin'>,
+  files: Pick<AppFiles, 'load'>,
   report: ReportError = (message, error) => console.error(message, error),
 ): (app: AppDeclaration, request?: OpenRequest) => Promise<void> {
   const instances = new Map<number, Instance>();
@@ -159,7 +161,12 @@ export function createLauncher(
       terminating: false,
     };
     instances.set(instanceId, instance);
+    const { loadShare = 1 } = app;
     try {
+      if (app.files !== undefined) {
+        await files.load(app.files, (fraction) => instance.progress.progress(fraction === undefined ? undefined : fraction * loadShare));
+      }
+      if (instance.terminating) return;
       const { default: start } = await app.load();
       if (instance.terminating) return;
       const handlers = await start({
@@ -185,6 +192,7 @@ export function createLauncher(
           }
         },
         bringWindowToFront: (windowId) => sendDone({ body: { $case: 'bringWindowToFront', value: { windowId } } }),
+        reportProgress: (fraction) => instance.progress.progress(loadShare + (1 - loadShare) * Math.min(Math.max(fraction, 0), 1)),
         dismissSplash: () => instance.progress.finish(),
       });
       instance.handlers = normalizeAppHandlers(handlers, app.id);

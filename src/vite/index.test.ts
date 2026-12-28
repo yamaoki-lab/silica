@@ -30,6 +30,7 @@ describe('silica', () => {
       'silica:boot',
       'silica:boot-style',
       'silica:boot-loader',
+      'silica:app-files',
     ]);
     expect(plugins[0]?.enforce).toBe('pre');
   });
